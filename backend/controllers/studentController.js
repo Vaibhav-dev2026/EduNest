@@ -158,7 +158,11 @@ export async function addStudent(req, res) {
     if (email) {
         const existingUser = await db.collection("users").findOne({ email });
         if (!existingUser) {
-            tempPassword = /^\d{10}$/.test(String(student.mobile || "")) ? String(student.mobile) : `${generatedId}@123`;
+            // Priority: admin-set password → mobile number → StudentID@123
+            const adminPassword = typeof student.loginPassword === "string" ? student.loginPassword.trim() : "";
+            tempPassword = adminPassword
+                ? adminPassword
+                : (/^\d{10}$/.test(String(student.mobile || "")) ? String(student.mobile) : `${generatedId}@123`);
             await db.collection("users").insertOne({
                 userId: `USR${Date.now().toString().slice(-6)}`,
                 firstName: student.firstName,

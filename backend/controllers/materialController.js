@@ -143,7 +143,73 @@ async function enrichMaterial(db, material, cache = {}) {
 // ─── GET /materials ──────────────────────────────────────────────────────────
 export async function getMaterials(req, res) {
     const db = getDB();
-    const materials = await db.collection("materials").find({}).sort({ createdAt: -1 }).toArray();
+    const user = req.user; // set by authenticate() middleware
+
+    let query = {};
+
+    // ── Student filtering: only show materials for their course/batch ─────────
+    // For admin and teacher → no filter, return all materials.
+    if (user && user.role === "student") {
+        const ref = user.referenceId;
+        let student = null;
+
+        // Try to find the student doc to get their courseId / batchId
+        if (ref) {
+            student = await db.collection("students").findOne({
+                studentId: { $regex: new RegExp(`^${ref}$`, "i") }
+            });
+        }
+        if (!student && user.email) {
+            student = await db.collection("students").findOne({
+                email: { $regex: new RegExp(`^${user.email}$`, "i") }
+            });
+        }
+
+        if (student && (student.courseId || student.batchId)) {
+            // Show materials that match the student's course OR batch (or have no course/batch set)
+            const orClauses = [];
+
+            if (student.courseId) {
+                orClauses.push({ courseId: student.courseId });
+                orClauses.push({ courseId: "" });
+                orClauses.push({ courseId: { $exists: false } });
+            }
+            if (student.batchId) {
+                orClauses.push({ batchId: student.batchId });
+            }
+
+            // If material has BOTH courseId and batchId assigned, require exact match
+            // If material has only courseId, match on courseId
+            // If material has no courseId (global/open material), show it too
+            if (student.courseId && student.batchId) {
+                query = {
+                    $or: [
+                        // Exact course + batch match
+                        { courseId: student.courseId, batchId: student.batchId },
+                        // Course-only materials (no batch restriction)
+                        { courseId: student.courseId, $or: [{ batchId: "" }, { batchId: { $exists: false } }] },
+                        // Open/global materials (no course or batch set)
+                        { $and: [
+                            { $or: [{ courseId: "" }, { courseId: { $exists: false } }] },
+                            { $or: [{ batchId: "" }, { batchId: { $exists: false } }] }
+                        ]}
+                    ]
+                };
+            } else if (student.courseId) {
+                query = {
+                    $or: [
+                        { courseId: student.courseId },
+                        { courseId: "" },
+                        { courseId: { $exists: false } }
+                    ]
+                };
+            }
+            // If student has no courseId at all, return all materials (graceful fallback)
+        }
+        // If no student doc found, return all (graceful fallback — same as before)
+    }
+
+    const materials = await db.collection("materials").find(query).sort({ createdAt: -1 }).toArray();
     const cache = {};
     const enriched = [];
     for (const material of materials) enriched.push(await enrichMaterial(db, material, cache));

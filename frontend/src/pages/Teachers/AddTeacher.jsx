@@ -23,7 +23,9 @@ const INITIAL_TEACHER = {
     joiningDate: "",
     salary: "",
     address: "",
-    status: "Active"
+    status: "Active",
+    loginPassword: "",
+    confirmPassword: "",
 };
 
 function AddTeacher() {
@@ -34,16 +36,12 @@ function AddTeacher() {
     const [isSaving, setIsSaving] = useState(false);
     const [apiError, setApiError] = useState(null);
     const [apiSuccess, setApiSuccess] = useState(null);
+    const [showPassword, setShowPassword] = useState(false);
 
     const handleChange = (event) => {
         const { name, value } = event.target;
-        setTeacher((previous) => ({
-            ...previous,
-            [name]: value
-        }));
-        if (errors[name]) {
-            setErrors((prev) => ({ ...prev, [name]: "" }));
-        }
+        setTeacher((prev) => ({ ...prev, [name]: value }));
+        if (errors[name]) setErrors((prev) => ({ ...prev, [name]: "" }));
     };
 
     const handleReset = () => {
@@ -54,53 +52,53 @@ function AddTeacher() {
     };
 
     const validateForm = () => {
-        let validationErrors = {};
+        const errs = {};
 
-        if (!teacher.firstName || teacher.firstName.trim() === "") {
-            validationErrors.firstName = "First Name is required.";
+        if (!teacher.firstName || !teacher.firstName.trim()) {
+            errs.firstName = "First Name is required.";
         }
-
-        if (!teacher.lastName || teacher.lastName.trim() === "") {
-            validationErrors.lastName = "Last Name is required.";
+        if (!teacher.lastName || !teacher.lastName.trim()) {
+            errs.lastName = "Last Name is required.";
+        }
+        if (!teacher.specialization) {
+            errs.specialization = "Select Subject / Specialization";
         }
 
         if (teacher.mobile) {
             const mobileErr = validateMobile(teacher.mobile, false);
-            if (mobileErr) validationErrors.mobile = mobileErr;
+            if (mobileErr) errs.mobile = mobileErr;
         }
-
         if (teacher.email) {
             const emailErr = validateEmail(teacher.email, false);
-            if (emailErr) validationErrors.email = emailErr;
+            if (emailErr) errs.email = emailErr;
         }
-
         if (teacher.dob) {
             const dobDate = new Date(teacher.dob);
             if (!isNaN(dobDate.getTime()) && dobDate > new Date()) {
-                validationErrors.dob = "Date of Birth cannot be in the future.";
+                errs.dob = "Date of Birth cannot be in the future.";
             }
         }
-
         if (teacher.experience !== "" && teacher.experience !== undefined && teacher.experience !== null) {
             const expNum = Number(teacher.experience);
-            if (isNaN(expNum) || expNum < 0) {
-                validationErrors.experience = "Experience must be a non-negative number";
-            }
+            if (isNaN(expNum) || expNum < 0) errs.experience = "Experience must be a non-negative number";
         }
-
         if (teacher.salary !== "" && teacher.salary !== undefined && teacher.salary !== null) {
             const salNum = Number(teacher.salary);
-            if (isNaN(salNum) || salNum < 0) {
-                validationErrors.salary = "Salary must be a non-negative amount";
+            if (isNaN(salNum) || salNum < 0) errs.salary = "Salary must be a non-negative amount";
+        }
+
+        // Password validation — only if admin typed something
+        if (teacher.loginPassword) {
+            if (teacher.loginPassword.length < 6) {
+                errs.loginPassword = "Password must be at least 6 characters.";
+            }
+            if (teacher.loginPassword !== teacher.confirmPassword) {
+                errs.confirmPassword = "Passwords do not match.";
             }
         }
 
-        if (!teacher.specialization || teacher.specialization === "") {
-            validationErrors.specialization = "Select Subject / Specialization";
-        }
-
-        setErrors(validationErrors);
-        return Object.keys(validationErrors).length === 0;
+        setErrors(errs);
+        return Object.keys(errs).length === 0;
     };
 
     const handleSubmit = async (event) => {
@@ -113,22 +111,37 @@ function AddTeacher() {
         setIsSaving(true);
         try {
             const payload = {
-                ...teacher,
+                teacherId: teacher.teacherId,
                 firstName: teacher.firstName.trim(),
                 lastName: teacher.lastName.trim(),
                 fullName: `${teacher.firstName.trim()} ${teacher.lastName.trim()}`,
+                gender: teacher.gender,
+                dob: teacher.dob,
                 mobile: teacher.mobile ? teacher.mobile.trim() : "",
-                email: teacher.email ? teacher.email.trim() : ""
+                email: teacher.email ? teacher.email.trim() : "",
+                qualification: teacher.qualification,
+                specialization: teacher.specialization,
+                experience: teacher.experience,
+                joiningDate: teacher.joiningDate,
+                salary: teacher.salary,
+                address: teacher.address,
+                status: teacher.status,
             };
+            if (teacher.loginPassword) {
+                payload.loginPassword = teacher.loginPassword;
+            }
 
             const result = await addTeacher(payload);
-            const successMsg = result && result.loginCreated
-                ? `Teacher Added Successfully. Login: ${payload.email} / ${result.tempPassword} (share this with the teacher).`
-                : "Teacher Added Successfully" + (result && result.loginNote ? `. ${result.loginNote}` : "");
-            setApiSuccess(successMsg);
-            setTimeout(() => navigate("/teachers"), result && result.loginCreated ? 3500 : 1500);
+
+            const credLine = result?.tempPassword
+                ? `Login credentials → Email: ${payload.email}  |  Password: ${result.tempPassword}`
+                : result?.loginNote || "";
+
+            setApiSuccess(
+                `Teacher Added Successfully! ${credLine ? `\n📋 ${credLine} (share with teacher)` : ""}`
+            );
+            setTimeout(() => navigate("/teachers"), result?.loginCreated ? 3500 : 1500);
         } catch (error) {
-            console.error(error);
             setApiError(error.message || "Failed To Add Teacher");
             setIsSaving(false);
         }
@@ -136,23 +149,26 @@ function AddTeacher() {
 
     return (
         <AdminLayout>
-            <PageHeader
-                title="Add Teacher"
-                subtitle="Register New Faculty Member"
-            />
+            <PageHeader title="Add Teacher" subtitle="Register New Faculty Member" />
 
             <div className="card shadow-sm border-0 mt-4">
                 <div className="card-body p-4">
-                    {apiError && <div className="alert alert-danger d-flex align-items-center gap-2 mb-4"><i className="bi bi-exclamation-triangle-fill"></i> {apiError}</div>}
-                    {apiSuccess && <div className="alert alert-success d-flex align-items-center gap-2 mb-4"><i className="bi bi-check-circle-fill"></i> {apiSuccess}</div>}
+                    {apiError && (
+                        <div className="alert alert-danger d-flex align-items-center gap-2 mb-4">
+                            <i className="bi bi-exclamation-triangle-fill"></i> {apiError}
+                        </div>
+                    )}
+                    {apiSuccess && (
+                        <div className="alert alert-success mb-4" style={{ whiteSpace: "pre-line" }}>
+                            <i className="bi bi-check-circle-fill me-2"></i>{apiSuccess}
+                        </div>
+                    )}
 
                     <form onSubmit={handleSubmit}>
                         <div className="row">
                             {/* Teacher ID */}
                             <div className="col-md-4 mb-3">
-                                <label className="form-label fw-semibold">
-                                    Teacher ID
-                                </label>
+                                <label className="form-label fw-semibold">Teacher ID</label>
                                 <Input
                                     type="text"
                                     name="teacherId"
@@ -177,9 +193,7 @@ function AddTeacher() {
                                     className={errors.firstName ? "is-invalid" : ""}
                                 />
                                 {errors.firstName && (
-                                    <small className="text-danger d-block mt-1">
-                                        {errors.firstName}
-                                    </small>
+                                    <small className="text-danger d-block mt-1">{errors.firstName}</small>
                                 )}
                             </div>
 
@@ -197,17 +211,13 @@ function AddTeacher() {
                                     className={errors.lastName ? "is-invalid" : ""}
                                 />
                                 {errors.lastName && (
-                                    <small className="text-danger d-block mt-1">
-                                        {errors.lastName}
-                                    </small>
+                                    <small className="text-danger d-block mt-1">{errors.lastName}</small>
                                 )}
                             </div>
 
                             {/* Gender */}
                             <div className="col-md-4 mb-3">
-                                <label className="form-label fw-semibold">
-                                    Gender
-                                </label>
+                                <label className="form-label fw-semibold">Gender</label>
                                 <select
                                     className="form-select"
                                     name="gender"
@@ -223,9 +233,7 @@ function AddTeacher() {
 
                             {/* Date of Birth */}
                             <div className="col-md-4 mb-3">
-                                <label className="form-label fw-semibold">
-                                    Date of Birth
-                                </label>
+                                <label className="form-label fw-semibold">Date of Birth</label>
                                 <Input
                                     type="date"
                                     name="dob"
@@ -234,17 +242,13 @@ function AddTeacher() {
                                     className={errors.dob ? "is-invalid" : ""}
                                 />
                                 {errors.dob && (
-                                    <small className="text-danger d-block mt-1">
-                                        {errors.dob}
-                                    </small>
+                                    <small className="text-danger d-block mt-1">{errors.dob}</small>
                                 )}
                             </div>
 
                             {/* Mobile */}
                             <div className="col-md-4 mb-3">
-                                <label className="form-label fw-semibold">
-                                    Mobile Number
-                                </label>
+                                <label className="form-label fw-semibold">Mobile Number</label>
                                 <Input
                                     type="text"
                                     name="mobile"
@@ -254,17 +258,13 @@ function AddTeacher() {
                                     className={errors.mobile ? "is-invalid" : ""}
                                 />
                                 {errors.mobile && (
-                                    <small className="text-danger d-block mt-1">
-                                        {errors.mobile}
-                                    </small>
+                                    <small className="text-danger d-block mt-1">{errors.mobile}</small>
                                 )}
                             </div>
 
                             {/* Email */}
                             <div className="col-md-6 mb-3">
-                                <label className="form-label fw-semibold">
-                                    Email Address
-                                </label>
+                                <label className="form-label fw-semibold">Email Address</label>
                                 <Input
                                     type="email"
                                     name="email"
@@ -274,17 +274,13 @@ function AddTeacher() {
                                     className={errors.email ? "is-invalid" : ""}
                                 />
                                 {errors.email && (
-                                    <small className="text-danger d-block mt-1">
-                                        {errors.email}
-                                    </small>
+                                    <small className="text-danger d-block mt-1">{errors.email}</small>
                                 )}
                             </div>
 
                             {/* Qualification */}
                             <div className="col-md-6 mb-3">
-                                <label className="form-label fw-semibold">
-                                    Qualification
-                                </label>
+                                <label className="form-label fw-semibold">Qualification</label>
                                 <Input
                                     type="text"
                                     name="qualification"
@@ -294,7 +290,7 @@ function AddTeacher() {
                                 />
                             </div>
 
-                            {/* Specialization / Subject */}
+                            {/* Specialization */}
                             <div className="col-md-4 mb-3">
                                 <label className="form-label fw-semibold">
                                     Specialization / Subject <span className="text-danger">*</span>
@@ -316,17 +312,13 @@ function AddTeacher() {
                                     <option value="Web Development">Web Development</option>
                                 </select>
                                 {errors.specialization && (
-                                    <small className="text-danger d-block mt-1">
-                                        {errors.specialization}
-                                    </small>
+                                    <small className="text-danger d-block mt-1">{errors.specialization}</small>
                                 )}
                             </div>
 
                             {/* Experience */}
                             <div className="col-md-4 mb-3">
-                                <label className="form-label fw-semibold">
-                                    Experience (Years)
-                                </label>
+                                <label className="form-label fw-semibold">Experience (Years)</label>
                                 <Input
                                     type="number"
                                     name="experience"
@@ -338,17 +330,13 @@ function AddTeacher() {
                                     className={errors.experience ? "is-invalid" : ""}
                                 />
                                 {errors.experience && (
-                                    <small className="text-danger d-block mt-1">
-                                        {errors.experience}
-                                    </small>
+                                    <small className="text-danger d-block mt-1">{errors.experience}</small>
                                 )}
                             </div>
 
                             {/* Joining Date */}
                             <div className="col-md-4 mb-3">
-                                <label className="form-label fw-semibold">
-                                    Joining Date
-                                </label>
+                                <label className="form-label fw-semibold">Joining Date</label>
                                 <Input
                                     type="date"
                                     name="joiningDate"
@@ -359,9 +347,7 @@ function AddTeacher() {
 
                             {/* Salary */}
                             <div className="col-md-4 mb-3">
-                                <label className="form-label fw-semibold">
-                                    Salary (₹)
-                                </label>
+                                <label className="form-label fw-semibold">Salary (₹)</label>
                                 <Input
                                     type="number"
                                     name="salary"
@@ -372,17 +358,13 @@ function AddTeacher() {
                                     className={errors.salary ? "is-invalid" : ""}
                                 />
                                 {errors.salary && (
-                                    <small className="text-danger d-block mt-1">
-                                        {errors.salary}
-                                    </small>
+                                    <small className="text-danger d-block mt-1">{errors.salary}</small>
                                 )}
                             </div>
 
                             {/* Status */}
                             <div className="col-md-4 mb-3">
-                                <label className="form-label fw-semibold">
-                                    Status
-                                </label>
+                                <label className="form-label fw-semibold">Status</label>
                                 <select
                                     className="form-select"
                                     name="status"
@@ -396,9 +378,7 @@ function AddTeacher() {
 
                             {/* Address */}
                             <div className="col-12 mb-3">
-                                <label className="form-label fw-semibold">
-                                    Address
-                                </label>
+                                <label className="form-label fw-semibold">Address</label>
                                 <textarea
                                     className="form-control"
                                     rows="2"
@@ -406,19 +386,90 @@ function AddTeacher() {
                                     value={teacher.address}
                                     onChange={handleChange}
                                     placeholder="Residential Address"
-                                ></textarea>
+                                />
                             </div>
                         </div>
 
-                        {/* Action Buttons with functional Reset & Cancel */}
-                        <div className="d-flex gap-2 mt-4">
+                        {/* ── Login Credentials Section ─────────────────────── */}
+                        <div className="border rounded p-3 mb-4 bg-light">
+                            <div className="d-flex align-items-center mb-3 gap-2">
+                                <i className="bi bi-shield-lock-fill text-primary fs-5"></i>
+                                <span className="fw-bold">Login Credentials</span>
+                                <span className="badge bg-info text-dark ms-1">Optional</span>
+                            </div>
+                            <p className="text-muted small mb-3">
+                                Set a custom login password for this teacher. If left blank, the system
+                                will auto-generate one using the mobile number (or <code>TeacherID@123</code>).
+                                The final credentials will be shown after saving.
+                            </p>
+                            <div className="row">
+                                {/* Login Email — read-only mirror */}
+                                <div className="col-md-4 mb-3">
+                                    <label className="form-label fw-semibold">Login Email</label>
+                                    <input
+                                        type="text"
+                                        className="form-control bg-white"
+                                        value={teacher.email || "— fill Email field above —"}
+                                        readOnly
+                                        tabIndex={-1}
+                                    />
+                                    <small className="text-muted">Same as Email Address above</small>
+                                </div>
+
+                                {/* Login Password */}
+                                <div className="col-md-4 mb-3">
+                                    <label className="form-label fw-semibold">Login Password</label>
+                                    <div className="input-group">
+                                        <input
+                                            type={showPassword ? "text" : "password"}
+                                            className={`form-control ${errors.loginPassword ? "is-invalid" : ""}`}
+                                            name="loginPassword"
+                                            value={teacher.loginPassword}
+                                            onChange={handleChange}
+                                            placeholder="Min 6 characters (optional)"
+                                            autoComplete="new-password"
+                                        />
+                                        <button
+                                            type="button"
+                                            className="btn btn-outline-secondary"
+                                            onClick={() => setShowPassword((v) => !v)}
+                                            tabIndex={-1}
+                                        >
+                                            <i className={`bi ${showPassword ? "bi-eye-slash" : "bi-eye"}`}></i>
+                                        </button>
+                                    </div>
+                                    {errors.loginPassword && (
+                                        <small className="text-danger d-block mt-1">{errors.loginPassword}</small>
+                                    )}
+                                </div>
+
+                                {/* Confirm Password */}
+                                <div className="col-md-4 mb-3">
+                                    <label className="form-label fw-semibold">Confirm Password</label>
+                                    <input
+                                        type={showPassword ? "text" : "password"}
+                                        className={`form-control ${errors.confirmPassword ? "is-invalid" : ""}`}
+                                        name="confirmPassword"
+                                        value={teacher.confirmPassword}
+                                        onChange={handleChange}
+                                        placeholder="Re-enter password"
+                                        autoComplete="new-password"
+                                    />
+                                    {errors.confirmPassword && (
+                                        <small className="text-danger d-block mt-1">{errors.confirmPassword}</small>
+                                    )}
+                                </div>
+                            </div>
+                        </div>
+
+                        {/* Action Buttons */}
+                        <div className="d-flex gap-2 mt-2">
                             <Button
                                 type="submit"
                                 text={isSaving ? "Saving..." : "Save Teacher"}
                                 className="btn btn-primary"
                                 disabled={isSaving}
                             />
-
                             <Button
                                 type="button"
                                 text="Reset"
@@ -426,7 +477,6 @@ function AddTeacher() {
                                 onClick={handleReset}
                                 disabled={isSaving}
                             />
-
                             <Button
                                 type="button"
                                 text="Cancel"
