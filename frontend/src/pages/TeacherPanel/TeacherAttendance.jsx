@@ -9,6 +9,7 @@ import { getAttendance, addAttendance, updateAttendance, deleteAttendance } from
 import { getStudents } from "../../services/studentService";
 import { getBatches } from "../../services/batchService";
 import { getCurrentUser } from "../../services/authService";
+import { formatDate } from "../../utils/helpers";
 
 const EMPTY_FORM = { attendanceDate: "", batchId: "", batchName: "", studentId: "", studentName: "", status: "Present", remarks: "" };
 
@@ -134,13 +135,7 @@ function TeacherAttendance() {
         return val.includes(search.toLowerCase());
     });
 
-    // Helper to format date
-    const formatDate = (dateStr) => {
-        if (!dateStr) return "—";
-        const dateObj = new Date(dateStr);
-        if (isNaN(dateObj.getTime())) return dateStr;
-        return dateObj.toLocaleDateString("en-GB"); // DD/MM/YYYY
-    };
+    // uses central formatDate from helpers
 
     return (
         <TeacherLayout>

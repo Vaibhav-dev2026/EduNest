@@ -10,6 +10,7 @@ import EmptyState from "../../components/common/EmptyState";
 
 import { getStudents, deleteStudent } from "../../services/studentService";
 import { subscribeToEvents } from "../../services/socketService";
+import { getFileUrl } from "../../services/api";
 
 function StudentList() {
     const [search, setSearch] = useState("");
@@ -22,7 +23,7 @@ function StudentList() {
         loadStudents();
 
         const unsubscribe = subscribeToEvents([
-            "student:created", "student:updated", "student:deleted"
+            "student:created", "student:updated", "student:deleted", "profile:updated"
         ], () => {
             loadStudents(true);
         });
@@ -126,7 +127,8 @@ function StudentList() {
                                 <tr>
                                     <th>#</th>
                                     <th>Student ID</th>
-                                    <th>Full Name</th>
+                                    <th>Student</th>
+                                    <th>Email / Login</th>
                                     <th>Course</th>
                                     <th>Batch</th>
                                     <th>Mobile</th>
@@ -135,27 +137,57 @@ function StudentList() {
                                 </tr>
                             </thead>
                             <tbody>
-                                {filteredStudents.map((student, index) => (
-                                    <tr key={student._id || index}>
-                                        <td className="fw-semibold text-muted">{index + 1}</td>
-                                        <td>
-                                            <span className="badge bg-light text-dark font-monospace px-2 py-1 border">
-                                                {student.studentId || student._id?.slice(-6) || `STU-${index+1}`}
-                                            </span>
-                                        </td>
-                                        <td className="fw-semibold text-dark">
-                                            {student.firstName} {student.lastName}
-                                        </td>
-                                        <td>{student.courseId || student.course || "—"}</td>
-                                        <td>{student.batchId || student.batch || "—"}</td>
-                                        <td>{student.mobile || "—"}</td>
-                                        <td>
-                                            <span className={`badge ${student.status === "Inactive" ? "badge-soft-danger" : "badge-soft-success"}`}>
-                                                <i className={`bi ${student.status === "Inactive" ? "bi-x-circle-fill" : "bi-check-circle-fill"} me-1`}></i>
-                                                {student.status || "Active"}
-                                            </span>
-                                        </td>
-                                        <td className="text-end">
+                                {filteredStudents.map((student, index) => {
+                                    const photo = student.profilePhoto || student.photo;
+                                    const initials = `${student.firstName?.[0] || 'S'}${student.lastName?.[0] || ''}`.toUpperCase();
+                                    return (
+                                        <tr key={student._id || index}>
+                                            <td className="fw-semibold text-muted">{index + 1}</td>
+                                            <td>
+                                                <span className="badge bg-light text-dark font-monospace px-2 py-1 border">
+                                                    {student.studentId || student._id?.slice(-6) || `STU-${index+1}`}
+                                                </span>
+                                            </td>
+                                            <td>
+                                                <div className="d-flex align-items-center gap-2">
+                                                    {photo ? (
+                                                        <img
+                                                            src={getFileUrl(photo)}
+                                                            alt=""
+                                                            className="rounded-circle object-fit-cover border"
+                                                            style={{ width: "32px", height: "32px" }}
+                                                        />
+                                                    ) : (
+                                                        <span
+                                                            className="rounded-circle bg-primary bg-opacity-10 text-primary fw-bold d-inline-flex align-items-center justify-content-center small"
+                                                            style={{ width: "32px", height: "32px" }}
+                                                        >
+                                                            {initials}
+                                                        </span>
+                                                    )}
+                                                    <span className="fw-semibold text-dark">
+                                                        {student.firstName} {student.lastName}
+                                                    </span>
+                                                </div>
+                                            </td>
+                                            <td className="text-muted small">
+                                                <i className="bi bi-envelope me-1"></i>
+                                                {student.email || "—"}
+                                            </td>
+                                            <td>
+                                                <span className="badge badge-soft-info">
+                                                    {student.courseName || student.course || student.courseId || "—"}
+                                                </span>
+                                            </td>
+                                            <td>{student.batchName || student.batch || student.batchId || "—"}</td>
+                                            <td>{student.mobile || "—"}</td>
+                                            <td>
+                                                <span className={`badge ${student.status === "Inactive" ? "badge-soft-danger" : "badge-soft-success"}`}>
+                                                    <i className={`bi ${student.status === "Inactive" ? "bi-x-circle-fill" : "bi-check-circle-fill"} me-1`}></i>
+                                                    {student.status || "Active"}
+                                                </span>
+                                            </td>
+                                            <td className="text-end">
                                             <div className="d-inline-flex gap-1">
                                                 <Link
                                                     to={`/students/view/${student._id}`}
@@ -181,7 +213,8 @@ function StudentList() {
                                             </div>
                                         </td>
                                     </tr>
-                                ))}
+                                );
+                            })}
                             </tbody>
                         </Table>
                     )}

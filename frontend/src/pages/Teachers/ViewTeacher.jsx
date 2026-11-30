@@ -7,6 +7,8 @@ import Button from "../../components/common/Button";
 import Loader from "../../components/common/Loader";
 
 import { getTeacherById } from "../../services/teacherService";
+import { getFileUrl } from "../../services/api";
+import { formatDate } from "../../utils/helpers";
 
 function ViewTeacher() {
     const { id } = useParams();
@@ -73,9 +75,18 @@ function ViewTeacher() {
                         
                         {/* Avatar Column */}
                         <div className="col-12 col-md-4 col-lg-3 text-center border-end border-light">
-                            <div className="bg-success bg-opacity-10 text-success rounded-circle d-inline-flex align-items-center justify-content-center fw-bold fs-1 mb-3 shadow-sm" style={{ width: "120px", height: "120px" }}>
-                                {initials}
-                            </div>
+                            {teacher.profilePhoto || teacher.photo ? (
+                                <img
+                                    src={getFileUrl(teacher.profilePhoto || teacher.photo)}
+                                    alt="Teacher"
+                                    className="rounded-circle object-fit-cover shadow-sm mb-3 border border-3 border-success border-opacity-25"
+                                    style={{ width: "120px", height: "120px" }}
+                                />
+                            ) : (
+                                <div className="bg-success bg-opacity-10 text-success rounded-circle d-inline-flex align-items-center justify-content-center fw-bold fs-1 mb-3 shadow-sm" style={{ width: "120px", height: "120px" }}>
+                                    {initials}
+                                </div>
+                            )}
                             <h5 className="fw-bold text-dark mb-1">
                                 {name}
                             </h5>
@@ -141,7 +152,7 @@ function ViewTeacher() {
                                         </tr>
                                         <tr>
                                             <th className="text-muted fw-semibold">Joining Date</th>
-                                            <td>{teacher.joiningDate || "—"}</td>
+                                            <td>{formatDate(teacher.joiningDateFormatted || teacher.joiningDate)}</td>
                                         </tr>
                                         <tr>
                                             <th className="text-muted fw-semibold">Salary Amount</th>
@@ -152,6 +163,44 @@ function ViewTeacher() {
                                         <tr>
                                             <th className="text-muted fw-semibold">Address</th>
                                             <td>{teacher.address || "—"}</td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+
+                            <h6 className="fw-bold text-dark border-bottom pb-2 mt-4 mb-3">
+                                <i className="bi bi-key-fill text-warning me-2"></i> Account & Login Credentials
+                            </h6>
+                            <div className="table-responsive">
+                                <table className="table table-striped table-hover align-middle mb-0">
+                                    <tbody>
+                                        <tr>
+                                            <th width="30%" className="text-muted fw-semibold">Login Email</th>
+                                            <td className="fw-semibold text-primary">
+                                                <i className="bi bi-envelope-at me-1"></i>
+                                                {teacher.email || "Not Available"}
+                                            </td>
+                                        </tr>
+                                        <tr>
+                                            <th className="text-muted fw-semibold">Account Role</th>
+                                            <td><span className="badge badge-soft-success">Faculty / Teacher</span></td>
+                                        </tr>
+                                        <tr>
+                                            <th className="text-muted fw-semibold">Login Status</th>
+                                            <td>
+                                                <span className={`badge ${teacher.status === "Inactive" ? "bg-danger" : "bg-success"}`}>
+                                                    {teacher.status === "Inactive" ? "Login Disabled (Inactive)" : "Active / Can Login"}
+                                                </span>
+                                            </td>
+                                        </tr>
+                                        <tr>
+                                            <th className="text-muted fw-semibold">Password Status</th>
+                                            <td>
+                                                <span className="text-success small fw-medium">
+                                                    <i className="bi bi-shield-check me-1"></i>
+                                                    Encrypted & Secure (Configured by Admin or default: Mobile No. / TeacherID@123)
+                                                </span>
+                                            </td>
                                         </tr>
                                     </tbody>
                                 </table>

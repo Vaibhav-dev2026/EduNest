@@ -1,6 +1,7 @@
 import React, { useRef, useEffect } from "react";
 import { Link } from "react-router-dom";
 import { useNotifications } from "../../context/NotificationContext";
+import { formatDate } from "../../utils/helpers";
 
 function NotificationDropdown({ isOpen, onClose }) {
     const { notifications, unreadCount, loading, error, markAsRead, markAllAsRead, refresh } = useNotifications();
@@ -145,7 +146,7 @@ function NotificationDropdown({ isOpen, onClose }) {
                                             {n.message}
                                         </p>
                                         <small className="text-secondary" style={{ fontSize: "0.68rem" }}>
-                                            {new Date(n.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} &bull; {new Date(n.createdAt).toLocaleDateString()}
+                                            {new Date(n.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} &bull; {formatDate(n.createdAt)}
                                         </small>
                                     </div>
                                 </ContentWrapper>

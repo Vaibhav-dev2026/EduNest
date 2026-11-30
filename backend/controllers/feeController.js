@@ -86,7 +86,36 @@ async function enrichFee(db, fee, cache = {}) {
 
 export async function getFees(req, res) {
     const db = getDB();
-    const fees = await db.collection("fees").find({}).sort({ createdAt: -1 }).toArray();
+    const user = req.user;
+
+    let query = {};
+    if (user && user.role === "student") {
+        const ref = user.referenceId;
+        let student = null;
+        if (ref) {
+            student = await db.collection("students").findOne({
+                studentId: { $regex: new RegExp(`^${ref}$`, "i") }
+            });
+        }
+        if (!student && user.email) {
+            student = await db.collection("students").findOne({
+                email: { $regex: new RegExp(`^${user.email}$`, "i") }
+            });
+        }
+
+        const studentId = student?.studentId || ref;
+        const studentObjId = student?._id ? String(student._id) : null;
+        const orClauses = [];
+        if (studentId) orClauses.push({ studentId: { $regex: new RegExp(`^${studentId}$`, "i") } });
+        if (studentObjId) orClauses.push({ studentId: studentObjId });
+        if (user.email) orClauses.push({ studentEmail: { $regex: new RegExp(`^${user.email}$`, "i") } });
+
+        if (orClauses.length > 0) {
+            query = { $or: orClauses };
+        }
+    }
+
+    const fees = await db.collection("fees").find(query).sort({ createdAt: -1 }).toArray();
     const cache = {};
     const enriched = [];
     for (const fee of fees) enriched.push(await enrichFee(db, fee, cache));

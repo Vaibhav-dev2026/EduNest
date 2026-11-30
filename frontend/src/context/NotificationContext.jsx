@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from "react";
 import { getNotifications, markAsRead, markAllAsRead } from "../services/notificationService";
 import { getCurrentUser } from "../services/authService";
+import { subscribeToEvents } from "../services/socketService";
 
 const NotificationContext = createContext();
 
@@ -42,6 +43,24 @@ export function NotificationProvider({ children }) {
     useEffect(() => {
         fetchNotifications();
 
+        // Real-time socket subscription for instant notification updates
+        const unsubscribe = subscribeToEvents([
+            "notification:created",
+            "notice:created",
+            "notice:updated",
+            "material:created",
+            "fees:created",
+            "fees:updated",
+            "student:created",
+            "student:updated",
+            "teacher:created",
+            "teacher:updated",
+            "attendance:created",
+            "profile:updated"
+        ], () => {
+            fetchNotifications(true);
+        });
+
         // High-efficiency polling (25s interval, pauses when tab is hidden)
         const intervalId = setInterval(() => {
             if (document.visibilityState === "visible") {
@@ -59,6 +78,7 @@ export function NotificationProvider({ children }) {
         window.addEventListener("focus", handleVisibilityChange);
 
         return () => {
+            unsubscribe();
             clearInterval(intervalId);
             document.removeEventListener("visibilitychange", handleVisibilityChange);
             window.removeEventListener("focus", handleVisibilityChange);

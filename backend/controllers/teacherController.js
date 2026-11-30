@@ -307,6 +307,11 @@ export async function updateTeacher(req, res) {
         }
     }
 
+    const plainPassword = (teacher.loginPassword || teacher.password || "").trim();
+    delete teacher.loginPassword;
+    delete teacher.password;
+    delete teacher.confirmPassword;
+
     const existing = await db.collection("teachers").findOne({ _id: new ObjectId(id) });
     if (!existing) {
         return res.status(404).json({ success: false, message: "Teacher Not Found" });
@@ -326,8 +331,8 @@ export async function updateTeacher(req, res) {
             userUpdate.profilePhoto = teacher.profilePhoto || teacher.photo;
             userUpdate.photo = teacher.profilePhoto || teacher.photo;
         }
-        if (teacher.loginPassword || teacher.password) {
-            userUpdate.password = hashPassword((teacher.loginPassword || teacher.password).trim());
+        if (plainPassword) {
+            userUpdate.password = hashPassword(plainPassword);
         }
         if (Object.keys(userUpdate).length > 0) {
             const updateFilter = [];

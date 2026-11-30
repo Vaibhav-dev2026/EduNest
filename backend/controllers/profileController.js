@@ -347,6 +347,21 @@ export async function updateProfile(req, res) {
         photo: finalPhoto
     });
 
+    // Also emit role-specific updated events so Admin lists update in real-time
+    if (updatedUser.role === "student") {
+        emitEvent("student:updated", {
+            studentId: updatedUser.referenceId,
+            id: updatedUser._id.toString(),
+            photo: finalPhoto
+        });
+    } else if (updatedUser.role === "teacher") {
+        emitEvent("teacher:updated", {
+            teacherId: updatedUser.referenceId,
+            id: updatedUser._id.toString(),
+            photo: finalPhoto
+        });
+    }
+
     res.status(200).json({
         success: true,
         message: "Profile Updated Successfully",

@@ -232,6 +232,11 @@ export async function updateStudent(req, res) {
     delete student.studentId; // Never allow the unique studentId to be overwritten
     student.updatedAt = new Date().toISOString();
 
+    const plainPassword = (student.loginPassword || student.password || "").trim();
+    delete student.loginPassword;
+    delete student.password;
+    delete student.confirmPassword;
+
     const existing = await db.collection("students").findOne({ _id: new ObjectId(id) });
     if (!existing) {
         return res.status(404).json({ success: false, message: "Student Not Found" });
@@ -249,8 +254,8 @@ export async function updateStudent(req, res) {
             userUpdate.profilePhoto = student.profilePhoto || student.photo;
             userUpdate.photo = student.profilePhoto || student.photo;
         }
-        if (student.loginPassword || student.password) {
-            userUpdate.password = hashPassword((student.loginPassword || student.password).trim());
+        if (plainPassword) {
+            userUpdate.password = hashPassword(plainPassword);
         }
         if (Object.keys(userUpdate).length > 0) {
             const updateFilter = [];

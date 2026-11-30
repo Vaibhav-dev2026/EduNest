@@ -46,6 +46,7 @@ function EditStudent() {
 
     const [errors, setErrors] = useState({});
     const [isSaving, setIsSaving] = useState(false);
+    const [showPassword, setShowPassword] = useState(false);
     const [apiError, setApiError] = useState(null);
     const [apiSuccess, setApiSuccess] = useState(null);
     const [courses, setCourses] = useState([]);
@@ -129,6 +130,10 @@ function EditStudent() {
 
             validationErrors.batchId = "Select Batch";
 
+        }
+
+        if (student.loginPassword && student.loginPassword.length < 6) {
+            validationErrors.loginPassword = "Password must be at least 6 characters.";
         }
 
         setErrors(validationErrors);
@@ -558,6 +563,48 @@ function EditStudent() {
 
             </select>
 
+        </div>
+
+        {/* Login Credentials & Password Management */}
+        <div className="col-12 mt-3 mb-2">
+            <h6 className="fw-bold text-dark border-bottom pb-2">
+                <i className="bi bi-shield-lock me-2 text-primary"></i>
+                Account & Password Management
+            </h6>
+        </div>
+
+        <div className="col-md-6 mb-3">
+            <label className="form-label fw-semibold">Login Email</label>
+            <Input
+                type="email"
+                value={student.email || ""}
+                disabled
+                className="bg-light"
+            />
+            <small className="text-muted">Student logs in using this email address</small>
+        </div>
+
+        <div className="col-md-6 mb-3">
+            <label className="form-label fw-semibold">New Login Password</label>
+            <div className="input-group">
+                <Input
+                    type={showPassword ? "text" : "password"}
+                    name="loginPassword"
+                    value={student.loginPassword || ""}
+                    onChange={handleChange}
+                    placeholder="Leave blank to keep existing password"
+                    className={errors.loginPassword ? "is-invalid" : ""}
+                />
+                <button
+                    type="button"
+                    className="btn btn-outline-secondary"
+                    onClick={() => setShowPassword(p => !p)}
+                >
+                    <i className={`bi ${showPassword ? "bi-eye-slash" : "bi-eye"}`}></i>
+                </button>
+            </div>
+            {errors.loginPassword && <small className="text-danger d-block mt-1">{errors.loginPassword}</small>}
+            <small className="text-muted">Only fill this if you want to reset/change the student's password</small>
         </div>
 
     </div>

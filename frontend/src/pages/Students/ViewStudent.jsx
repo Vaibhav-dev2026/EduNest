@@ -7,6 +7,8 @@ import Button from "../../components/common/Button";
 import Loader from "../../components/common/Loader";
 
 import { getStudentById } from "../../services/studentService";
+import { getFileUrl } from "../../services/api";
+import { formatDate } from "../../utils/helpers";
 
 function ViewStudent() {
     const { id } = useParams();
@@ -70,9 +72,18 @@ function ViewStudent() {
                         
                         {/* Profile Avatar Column */}
                         <div className="col-12 col-md-4 col-lg-3 text-center border-end border-light">
-                            <div className="bg-primary bg-opacity-10 text-primary rounded-circle d-inline-flex align-items-center justify-content-center fw-bold fs-1 mb-3 shadow-sm" style={{ width: "120px", height: "120px" }}>
-                                {initials}
-                            </div>
+                            {student.profilePhoto || student.photo ? (
+                                <img
+                                    src={getFileUrl(student.profilePhoto || student.photo)}
+                                    alt="Student"
+                                    className="rounded-circle object-fit-cover shadow-sm mb-3 border border-3 border-primary border-opacity-25"
+                                    style={{ width: "120px", height: "120px" }}
+                                />
+                            ) : (
+                                <div className="bg-primary bg-opacity-10 text-primary rounded-circle d-inline-flex align-items-center justify-content-center fw-bold fs-1 mb-3 shadow-sm" style={{ width: "120px", height: "120px" }}>
+                                    {initials}
+                                </div>
+                            )}
                             <h5 className="fw-bold text-dark mb-1">
                                 {student.firstName} {student.lastName}
                             </h5>
@@ -116,7 +127,7 @@ function ViewStudent() {
                                         </tr>
                                         <tr>
                                             <th className="text-muted fw-semibold">Date Of Birth</th>
-                                            <td>{student.dob || "—"}</td>
+                                            <td>{formatDate(student.dobFormatted || student.dob)}</td>
                                         </tr>
                                         <tr>
                                             <th className="text-muted fw-semibold">Mobile Number</th>
@@ -140,17 +151,55 @@ function ViewStudent() {
                                             <th className="text-muted fw-semibold">Enrolled Course</th>
                                             <td>
                                                 <span className="badge badge-soft-info">
-                                                    {student.courseId || student.course || "—"}
+                                                    {student.courseName || student.course || student.courseId || "—"}
                                                 </span>
                                             </td>
                                         </tr>
                                         <tr>
                                             <th className="text-muted fw-semibold">Assigned Batch</th>
-                                            <td>{student.batchId || student.batch || "—"}</td>
+                                            <td>{student.batchName || student.batch || student.batchId || "—"}</td>
                                         </tr>
                                         <tr>
                                             <th className="text-muted fw-semibold">Joining Date</th>
-                                            <td>{student.joiningDate || "—"}</td>
+                                            <td>{formatDate(student.joiningDateFormatted || student.joiningDate)}</td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+
+                            <h6 className="fw-bold text-dark border-bottom pb-2 mt-4 mb-3">
+                                <i className="bi bi-key-fill text-warning me-2"></i> Account & Login Credentials
+                            </h6>
+                            <div className="table-responsive">
+                                <table className="table table-striped table-hover align-middle mb-0">
+                                    <tbody>
+                                        <tr>
+                                            <th width="30%" className="text-muted fw-semibold">Login Email</th>
+                                            <td className="fw-semibold text-primary">
+                                                <i className="bi bi-envelope-at me-1"></i>
+                                                {student.email || "Not Available"}
+                                            </td>
+                                        </tr>
+                                        <tr>
+                                            <th className="text-muted fw-semibold">Account Role</th>
+                                            <td><span className="badge badge-soft-primary">Student</span></td>
+                                        </tr>
+                                        <tr>
+                                            <th className="text-muted fw-semibold">Login Status</th>
+                                            <td>
+                                                <span className={`badge ${student.status === "Inactive" ? "bg-danger" : "bg-success"}`}>
+                                                    {student.status === "Inactive" ? "Login Disabled (Inactive)" : "Active / Can Login"}
+                                                </span>
+                                            </td>
+                                        </tr>
+                                        <tr>
+                                            <th className="text-muted fw-semibold">Password Status</th>
+                                            <td>
+                                                <span className="text-success small fw-medium">
+                                                    <i className="bi bi-shield-check me-1"></i>
+                                                    Encrypted & Secure (Configured by Admin or default: Mobile No. / StudentID@123)
+                                                </span>
+                                            </td>
                                         </tr>
                                     </tbody>
                                 </table>

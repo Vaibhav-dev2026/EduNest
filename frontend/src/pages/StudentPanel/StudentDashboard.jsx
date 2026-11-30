@@ -12,6 +12,7 @@ import { getNotices } from "../../services/noticeService";
 import { getStudents } from "../../services/studentService";
 import { getFileUrl } from "../../services/api";
 import { subscribeToEvents } from "../../services/socketService";
+import { formatDate } from "../../utils/helpers";
 
 function StudentDashboard() {
     const user = getCurrentUser() || {};
@@ -236,7 +237,7 @@ function StudentDashboard() {
                                             <p className="text-muted small mb-2">{dashboardData.latestNotice.description}</p>
                                             <small className="text-secondary">
                                                 <i className="bi bi-clock me-1"></i>
-                                                {dashboardData.latestNotice.dateFormatted || dashboardData.latestNotice.date || "Recently"}
+                                                {dashboardData.latestNotice.dateFormatted || formatDate(dashboardData.latestNotice.date) || "Recently"}
                                             </small>
                                         </div>
                                     ) : (
@@ -267,7 +268,7 @@ function StudentDashboard() {
                                             <p className="text-muted small mb-2">{dashboardData.latestMaterial.description || dashboardData.latestMaterial.subject || "No description available"}</p>
                                             <small className="text-secondary">
                                                 <i className="bi bi-calendar3 me-1"></i>
-                                                {dashboardData.latestMaterial.uploadDate || "Recently uploaded"}
+                                                {dashboardData.latestMaterial.uploadDateFormatted || formatDate(dashboardData.latestMaterial.uploadDate) || "Recently uploaded"}
                                             </small>
                                         </div>
                                     ) : (

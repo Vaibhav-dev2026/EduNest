@@ -10,6 +10,7 @@ import EmptyState from "../../components/common/EmptyState";
 
 import { getAttendance, deleteAttendance } from "../../services/attendanceService";
 import { subscribeToEvents } from "../../services/socketService";
+import { formatDate } from "../../utils/helpers";
 
 function AttendanceList() {
     const [search, setSearch] = useState("");
@@ -73,12 +74,7 @@ function AttendanceList() {
                dateStr.toLowerCase().includes(q);
     });
 
-    function formatDate(dateStr) {
-        if (!dateStr) return "—";
-        const d = new Date(dateStr);
-        if (isNaN(d.getTime())) return dateStr;
-        return d.toLocaleDateString("en-GB"); // DD/MM/YYYY
-    }
+    // uses formatDate helper from utils
 
     return (
         <AdminLayout>

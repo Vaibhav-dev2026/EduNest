@@ -10,6 +10,7 @@ import EmptyState from "../../components/common/EmptyState";
 
 import { getTeachers, deleteTeacher } from "../../services/teacherService";
 import { subscribeToEvents } from "../../services/socketService";
+import { getFileUrl } from "../../services/api";
 
 function TeacherList() {
     const [search, setSearch] = useState("");
@@ -22,7 +23,7 @@ function TeacherList() {
         loadTeachers();
 
         const unsubscribe = subscribeToEvents([
-            "teacher:created", "teacher:updated", "teacher:deleted"
+            "teacher:created", "teacher:updated", "teacher:deleted", "profile:updated"
         ], () => {
             loadTeachers(true);
         });
@@ -132,33 +133,61 @@ function TeacherList() {
                                 <tr>
                                     <th>#</th>
                                     <th>Teacher ID</th>
-                                    <th>Full Name</th>
+                                    <th>Faculty Member</th>
+                                    <th>Email / Login</th>
                                     <th>Specialization</th>
                                     <th>Experience</th>
-                                    <th>Contact</th>
+                                    <th>Mobile</th>
                                     <th className="text-end">Actions</th>
                                 </tr>
                             </thead>
                             <tbody>
-                                {filteredTeachers.map((teacher, index) => (
-                                    <tr key={teacher._id || index}>
-                                        <td className="fw-semibold text-muted">{index + 1}</td>
-                                        <td>
-                                            <span className="badge bg-light text-dark font-monospace px-2 py-1 border">
-                                                {teacher.teacherId || `TCH-${index + 1}`}
-                                            </span>
-                                        </td>
-                                        <td className="fw-semibold text-dark">
-                                            {getTeacherName(teacher)}
-                                        </td>
-                                        <td>
-                                            <span className="badge badge-soft-info">
-                                                {teacher.specialization || teacher.subject || "General"}
-                                            </span>
-                                        </td>
-                                        <td>{teacher.experience ? `${teacher.experience} Years` : "—"}</td>
-                                        <td>{teacher.mobile || "—"}</td>
-                                        <td className="text-end">
+                                {filteredTeachers.map((teacher, index) => {
+                                    const photo = teacher.profilePhoto || teacher.photo;
+                                    const name = getTeacherName(teacher);
+                                    const initials = (name && name !== "Teacher" ? name.split(" ").map(n => n[0]).slice(0, 2).join("") : "T").toUpperCase();
+                                    return (
+                                        <tr key={teacher._id || index}>
+                                            <td className="fw-semibold text-muted">{index + 1}</td>
+                                            <td>
+                                                <span className="badge bg-light text-dark font-monospace px-2 py-1 border">
+                                                    {teacher.teacherId || `TCH-${index + 1}`}
+                                                </span>
+                                            </td>
+                                            <td>
+                                                <div className="d-flex align-items-center gap-2">
+                                                    {photo ? (
+                                                        <img
+                                                            src={getFileUrl(photo)}
+                                                            alt=""
+                                                            className="rounded-circle object-fit-cover border"
+                                                            style={{ width: "32px", height: "32px" }}
+                                                        />
+                                                    ) : (
+                                                        <span
+                                                            className="rounded-circle bg-success bg-opacity-10 text-success fw-bold d-inline-flex align-items-center justify-content-center small"
+                                                            style={{ width: "32px", height: "32px" }}
+                                                        >
+                                                            {initials}
+                                                        </span>
+                                                    )}
+                                                    <span className="fw-semibold text-dark">
+                                                        {name}
+                                                    </span>
+                                                </div>
+                                            </td>
+                                            <td className="text-muted small">
+                                                <i className="bi bi-envelope me-1"></i>
+                                                {teacher.email || "—"}
+                                            </td>
+                                            <td>
+                                                <span className="badge badge-soft-info">
+                                                    {teacher.specialization || teacher.subject || "General"}
+                                                </span>
+                                            </td>
+                                            <td>{teacher.experience ? `${teacher.experience} Years` : "—"}</td>
+                                            <td>{teacher.mobile || "—"}</td>
+                                            <td className="text-end">
                                             <div className="d-inline-flex gap-1">
                                                 <Link
                                                     to={`/teachers/view/${teacher._id}`}
@@ -184,7 +213,8 @@ function TeacherList() {
                                             </div>
                                         </td>
                                     </tr>
-                                ))}
+                                );
+                            })}
                             </tbody>
                         </Table>
                     )}

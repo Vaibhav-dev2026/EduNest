@@ -68,7 +68,9 @@ function AddTeacher() {
             const mobileErr = validateMobile(teacher.mobile, false);
             if (mobileErr) errs.mobile = mobileErr;
         }
-        if (teacher.email) {
+        if (!teacher.email || !teacher.email.trim()) {
+            errs.email = "Email Address is required.";
+        } else {
             const emailErr = validateEmail(teacher.email, false);
             if (emailErr) errs.email = emailErr;
         }
@@ -264,7 +266,9 @@ function AddTeacher() {
 
                             {/* Email */}
                             <div className="col-md-6 mb-3">
-                                <label className="form-label fw-semibold">Email Address</label>
+                                <label className="form-label fw-semibold">
+                                    Email Address <span className="text-danger">*</span>
+                                </label>
                                 <Input
                                     type="email"
                                     name="email"

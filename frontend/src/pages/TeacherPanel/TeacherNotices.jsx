@@ -9,6 +9,7 @@ import { getCurrentUser } from "../../services/authService";
 import { getNotices, addNotice, updateNotice, deleteNotice } from "../../services/noticeService";
 import { getBatches } from "../../services/batchService";
 import { subscribeToEvents } from "../../services/socketService";
+import { formatDate } from "../../utils/helpers";
 
 // A notice is visible to teachers if audience is "All", "All Teachers", "Teachers",
 // created by this teacher, batch-specific, or is a legacy notice.
@@ -263,7 +264,7 @@ function TeacherNotices() {
                                 {filtered.map((notice, idx) => (
                                     <tr key={notice._id || idx}>
                                         <td>{idx + 1}</td>
-                                        <td style={{ whiteSpace: "nowrap" }}>{notice.dateFormatted || notice.date || "—"}</td>
+                                        <td style={{ whiteSpace: "nowrap" }}>{formatDate(notice.dateFormatted || notice.date)}</td>
                                         <td className="fw-semibold text-primary">{notice.title}</td>
                                         <td style={{ maxWidth: "250px" }} className="text-truncate" title={notice.description}>
                                             {notice.description || "—"}

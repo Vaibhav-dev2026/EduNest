@@ -1,6 +1,7 @@
 import { ObjectId } from "mongodb";
 import { getDB } from "../config/database.js";
 import { isValidObjectId, nextSequentialId } from "../utils/helpers.js";
+import { emitEvent } from "../services/socketService.js";
 
 /**
  * Creates a persistent notification for a specific recipient or role
@@ -33,7 +34,13 @@ export async function createNotification(db, {
         };
 
         const result = await db.collection("notifications").insertOne(doc);
-        return { ...doc, _id: result.insertedId };
+        const createdDoc = { ...doc, _id: result.insertedId };
+        try {
+            emitEvent("notification:created", createdDoc);
+        } catch (e) {
+            // non-fatal
+        }
+        return createdDoc;
     } catch (err) {
         console.error("Failed to create notification:", err);
         return null;

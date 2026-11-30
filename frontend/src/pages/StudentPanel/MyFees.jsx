@@ -7,6 +7,7 @@ import EmptyState from "../../components/common/EmptyState";
 import { getCurrentUser } from "../../services/authService";
 import { getFees } from "../../services/feeService";
 import { subscribeToEvents } from "../../services/socketService";
+import { formatDate } from "../../utils/helpers";
 
 function MyFees() {
     const user = getCurrentUser() || {};
@@ -20,12 +21,17 @@ function MyFees() {
         try {
             setLoading(true);
             const data = await getFees();
-            const myFees = data.filter(record => {
-                // Match by referenceId (studentId) OR full name from enriched studentName field
-                const byId = record.studentId === user.referenceId;
-                const byName = record.studentName && record.studentName.toLowerCase() === fullName.toLowerCase();
-                const byStudent = record.student && record.student.toLowerCase() === fullName.toLowerCase();
-                return byId || byName || byStudent;
+            const myFees = (data || []).filter(record => {
+                // Backend already filters by student; in case of client-side check:
+                if (user.referenceId && record.studentId) {
+                    if (record.studentId.toLowerCase() === user.referenceId.toLowerCase()) return true;
+                }
+                if (fullName && (record.studentName || record.student)) {
+                    const name = (record.studentName || record.student || "").toLowerCase();
+                    if (name === fullName.toLowerCase()) return true;
+                }
+                // Default to true if user is student and backend returned their records
+                return user.role === "student";
             });
             setFees(myFees);
         } catch (err) {
@@ -33,7 +39,7 @@ function MyFees() {
         } finally {
             setLoading(false);
         }
-    }, [user.referenceId, fullName]);
+    }, [user.referenceId, user.role, fullName]);
 
     useEffect(() => {
         loadFees();
@@ -80,7 +86,7 @@ function MyFees() {
                                             <td>₹{fee.totalFee || 0}</td>
                                             <td>₹{fee.paidFee || 0}</td>
                                             <td>₹{fee.dueFee || 0}</td>
-                                            <td>{fee.paymentDateFormatted || fee.paymentDate || "—"}</td>
+                                            <td>{formatDate(fee.paymentDateFormatted || fee.paymentDate)}</td>
                                             <td>
                                                 <span className={`badge ${Number(fee.dueFee) <= 0 ? 'bg-success' : 'bg-warning'}`}>
                                                     {Number(fee.dueFee) <= 0 ? 'Paid' : 'Pending'}

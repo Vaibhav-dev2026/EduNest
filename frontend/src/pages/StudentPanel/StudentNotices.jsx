@@ -6,6 +6,7 @@ import Loader from "../../components/common/Loader";
 import EmptyState from "../../components/common/EmptyState";
 import { getNotices } from "../../services/noticeService";
 import { subscribeToEvents } from "../../services/socketService";
+import { formatDate } from "../../utils/helpers";
 
 // A notice is visible to students if:
 // audience is "All", "All Students", "Students", a batch name, or is empty/not set
@@ -81,7 +82,7 @@ function StudentNotices() {
                                 <tbody>
                                     {notices.map((notice, idx) => (
                                         <tr key={notice._id || idx}>
-                                            <td style={{ whiteSpace: "nowrap" }}>{notice.dateFormatted || notice.date || "—"}</td>
+                                            <td style={{ whiteSpace: "nowrap" }}>{formatDate(notice.dateFormatted || notice.date)}</td>
                                             <td className="fw-medium text-primary">{notice.title}</td>
                                             <td>{notice.description || "—"}</td>
                                             <td>{getPriorityBadge(notice.priority)}</td>

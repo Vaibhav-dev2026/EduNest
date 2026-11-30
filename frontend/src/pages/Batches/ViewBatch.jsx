@@ -7,6 +7,7 @@ import Button from "../../components/common/Button";
 import Loader from "../../components/common/Loader";
 
 import { getBatchById } from "../../services/batchService";
+import { formatDate } from "../../utils/helpers";
 
 function ViewBatch() {
     const { id } = useParams();
@@ -128,7 +129,7 @@ function ViewBatch() {
                                         </tr>
                                         <tr>
                                             <th className="text-muted fw-semibold">Start & End Date</th>
-                                            <td>{batch.startDate} to {batch.endDate || "Ongoing"}</td>
+                                            <td>{formatDate(batch.startDateFormatted || batch.startDate)} to {batch.endDate ? formatDate(batch.endDateFormatted || batch.endDate) : "Ongoing"}</td>
                                         </tr>
                                         <tr>
                                             <th className="text-muted fw-semibold">Maximum Students</th>

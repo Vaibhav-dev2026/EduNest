@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, useCallback } from "react";
 import TeacherLayout from "../../layouts/TeacherLayout";
 import PageHeader from "../../components/common/PageHeader";
 import SearchBox from "../../components/common/SearchBox";
@@ -6,10 +6,15 @@ import Table from "../../components/common/Table";
 import Loader from "../../components/common/Loader";
 import EmptyState from "../../components/common/EmptyState";
 import { getStudents } from "../../services/studentService";
+import { getBatches } from "../../services/batchService";
+import { getTeachers } from "../../services/teacherService";
+import { getCurrentUser } from "../../services/authService";
+import { getFileUrl } from "../../services/api";
 
 const PAGE_SIZE = 10;
 
 function MyStudents() {
+    const user = getCurrentUser() || {};
     const [search, setSearch] = useState("");
     const [students, setStudents] = useState([]);
     const [loading, setLoading] = useState(true);
@@ -17,24 +22,69 @@ function MyStudents() {
     const [sortField, setSortField] = useState("firstName");
     const [sortDir, setSortDir] = useState("asc");
     const [page, setPage] = useState(1);
+    const [batchFilter, setBatchFilter] = useState("ALL");
+    const [myBatches, setMyBatches] = useState([]);
 
-    useEffect(() => {
-        loadStudents();
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, []);
-
-    async function loadStudents() {
+    const loadStudents = useCallback(async () => {
         setLoading(true);
         setError(null);
         try {
-            const data = await getStudents();
-            setStudents(data);
+            const [teachersData, batchesData, studentsData] = await Promise.all([
+                getTeachers().catch(() => []),
+                getBatches().catch(() => []),
+                getStudents().catch(() => [])
+            ]);
+
+            // Identify current teacher
+            const profile = (teachersData || []).find(t =>
+                (user.referenceId && t.teacherId === user.referenceId) ||
+                (user.email && t.email?.toLowerCase() === user.email.toLowerCase())
+            );
+
+            // Filter batches assigned to this teacher
+            const assignedBatches = (batchesData || []).filter(b => {
+                if (!profile) return true;
+                if (profile.teacherId && b.teacherId === profile.teacherId) return true;
+                if (profile.fullName && (b.teacherName || b.teacher)?.toLowerCase() === profile.fullName.toLowerCase()) return true;
+                if (profile.name && (b.teacher || b.teacherName)?.toLowerCase() === profile.name.toLowerCase()) return true;
+                if (user.email && b.teacherEmail?.toLowerCase() === user.email.toLowerCase()) return true;
+                return false;
+            });
+
+            setMyBatches(assignedBatches);
+
+            // Filter students: if teacher has specific batches, show students enrolled in those batches or courses
+            let relevantStudents = studentsData || [];
+            if (assignedBatches.length > 0) {
+                const batchIdSet = new Set(assignedBatches.map(b => b.batchId).filter(Boolean));
+                const batchNameSet = new Set(assignedBatches.map(b => (b.batchName || b.name || "").toLowerCase()).filter(Boolean));
+                const courseIdSet = new Set(assignedBatches.map(b => b.courseId).filter(Boolean));
+
+                const filtered = relevantStudents.filter(s => {
+                    if (s.batchId && batchIdSet.has(s.batchId)) return true;
+                    if (s.batch && batchNameSet.has(String(s.batch).toLowerCase())) return true;
+                    if (s.batchName && batchNameSet.has(String(s.batchName).toLowerCase())) return true;
+                    if (s.courseId && courseIdSet.has(s.courseId)) return true;
+                    return false;
+                });
+
+                // If filtered found students, use them; otherwise keep all to prevent accidental empty state
+                if (filtered.length > 0) {
+                    relevantStudents = filtered;
+                }
+            }
+
+            setStudents(relevantStudents);
         } catch (err) {
             setError("Failed to load students list.");
         } finally {
             setLoading(false);
         }
-    }
+    }, [user.referenceId, user.email]);
+
+    useEffect(() => {
+        loadStudents();
+    }, [loadStudents]);
 
     function handleSort(field) {
         if (sortField === field) {
@@ -54,6 +104,13 @@ function MyStudents() {
     };
 
     const filtered = students.filter(s => {
+        if (batchFilter !== "ALL") {
+            const matchesBatch = s.batchId === batchFilter ||
+                (s.batchName && s.batchName.toLowerCase() === batchFilter.toLowerCase()) ||
+                (s.batch && s.batch.toLowerCase() === batchFilter.toLowerCase());
+            if (!matchesBatch) return false;
+        }
+
         const full = `${s.firstName || ""} ${s.lastName || ""} ${s.studentId || ""} ${s.mobile || ""}`.toLowerCase();
         return full.includes(search.toLowerCase());
     });
@@ -69,15 +126,35 @@ function MyStudents() {
 
     return (
         <TeacherLayout>
-            <PageHeader title="My Students" subtitle="View all assigned students" />
+            <PageHeader
+                title="My Students"
+                subtitle="Students enrolled in your assigned courses and batches"
+            />
             <div className="card shadow-sm border-0 mt-4">
                 <div className="card-body p-4">
                     <div className="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
-                        <SearchBox
-                            value={search}
-                            onChange={(e) => { setSearch(e.target.value); setPage(1); }}
-                            placeholder="Search by name, ID or mobile..."
-                        />
+                        <div className="d-flex flex-wrap gap-2 align-items-center flex-grow-1">
+                            <SearchBox
+                                value={search}
+                                onChange={(e) => { setSearch(e.target.value); setPage(1); }}
+                                placeholder="Search by name, ID or mobile..."
+                            />
+                            {myBatches.length > 0 && (
+                                <select
+                                    className="form-select form-select-sm"
+                                    style={{ maxWidth: "220px" }}
+                                    value={batchFilter}
+                                    onChange={(e) => { setBatchFilter(e.target.value); setPage(1); }}
+                                >
+                                    <option value="ALL">All Assigned Batches</option>
+                                    {myBatches.map(b => (
+                                        <option key={b._id || b.batchId} value={b.batchId || b.batchName}>
+                                            {b.batchName || b.batchId}
+                                        </option>
+                                    ))}
+                                </select>
+                            )}
+                        </div>
                         <button className="btn btn-sm btn-outline-secondary" onClick={loadStudents}>
                             <i className="bi bi-arrow-clockwise me-1"></i> Refresh
                         </button>
@@ -112,21 +189,54 @@ function MyStudents() {
                                     </tr>
                                 </thead>
                                 <tbody>
-                                    {paginated.map((student, index) => (
-                                        <tr key={student._id || index}>
-                                            <td>{(page - 1) * PAGE_SIZE + index + 1}</td>
-                                            <td className="text-muted small">{student.studentId || "—"}</td>
-                                            <td className="fw-semibold">{student.firstName} {student.lastName}</td>
-                                            <td>{student.courseId || student.course || "—"}</td>
-                                            <td>{student.batchId || student.batch || "—"}</td>
-                                            <td>{student.mobile || "—"}</td>
-                                            <td>
-                                                <span className={`badge ${student.status === "Active" ? "bg-success" : "bg-secondary"}`}>
-                                                    {student.status || "—"}
-                                                </span>
-                                            </td>
-                                        </tr>
-                                    ))}
+                                    {paginated.map((student, index) => {
+                                        const photo = student.profilePhoto || student.photo;
+                                        const initials = `${student.firstName?.[0] || 'S'}${student.lastName?.[0] || ''}`.toUpperCase();
+                                        return (
+                                            <tr key={student._id || index}>
+                                                <td>{(page - 1) * PAGE_SIZE + index + 1}</td>
+                                                <td>
+                                                    <span className="badge bg-light text-dark font-monospace px-2 py-1 border">
+                                                        {student.studentId || "—"}
+                                                    </span>
+                                                </td>
+                                                <td>
+                                                    <div className="d-flex align-items-center gap-2">
+                                                        {photo ? (
+                                                            <img
+                                                                src={getFileUrl(photo)}
+                                                                alt=""
+                                                                className="rounded-circle object-fit-cover border"
+                                                                style={{ width: "30px", height: "30px" }}
+                                                            />
+                                                        ) : (
+                                                            <span
+                                                                className="rounded-circle bg-primary bg-opacity-10 text-primary fw-bold d-inline-flex align-items-center justify-content-center small"
+                                                                style={{ width: "30px", height: "30px", fontSize: "11px" }}
+                                                            >
+                                                                {initials}
+                                                            </span>
+                                                        )}
+                                                        <span className="fw-semibold">
+                                                            {student.firstName} {student.lastName}
+                                                        </span>
+                                                    </div>
+                                                </td>
+                                                <td>
+                                                    <span className="badge badge-soft-info">
+                                                        {student.courseName || student.course || student.courseId || "—"}
+                                                    </span>
+                                                </td>
+                                                <td>{student.batchName || student.batch || student.batchId || "—"}</td>
+                                                <td>{student.mobile || "—"}</td>
+                                                <td>
+                                                    <span className={`badge ${student.status === "Active" ? "bg-success" : "bg-secondary"}`}>
+                                                        {student.status || "—"}
+                                                    </span>
+                                                </td>
+                                            </tr>
+                                        );
+                                    })}
                                 </tbody>
                             </Table>
 

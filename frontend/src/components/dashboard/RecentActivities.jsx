@@ -1,3 +1,5 @@
+import { formatDate } from "../../utils/helpers";
+
 function RecentActivities({
     students = [],
     fees = [],
@@ -13,7 +15,7 @@ function RecentActivities({
         const course = s.courseName || s.course || "Course";
         rawActivities.push({
             title: `Student ${name} enrolled in ${course}`,
-            time: s.joiningDate || "Recently",
+            time: s.joiningDateFormatted || formatDate(s.joiningDate || s.createdAt),
             icon: "bi-person-plus-fill",
             color: "text-primary bg-primary-subtle"
         });
@@ -26,7 +28,7 @@ function RecentActivities({
         const mode = f.paymentMode ? ` via ${f.paymentMode}` : "";
         rawActivities.push({
             title: `Fee payment received from ${studentName} (₹${amount}${mode})`,
-            time: f.paymentDateFormatted || f.paymentDate || "Recently",
+            time: f.paymentDateFormatted || formatDate(f.paymentDate || f.createdAt),
             icon: "bi-cash-coin",
             color: "text-success bg-success-subtle"
         });
@@ -37,7 +39,7 @@ function RecentActivities({
         const studentOrBatch = a.studentName || a.batch || a.student || "Class";
         rawActivities.push({
             title: `Attendance marked for ${studentOrBatch} (${a.status})`,
-            time: a.attendanceDate || "Recently",
+            time: a.attendanceDateFormatted || formatDate(a.attendanceDate || a.date),
             icon: "bi-calendar2-check-fill",
             color: "text-info bg-info-subtle"
         });
@@ -47,7 +49,7 @@ function RecentActivities({
     materials.slice(-3).reverse().forEach(m => {
         rawActivities.push({
             title: `Study material uploaded: ${m.title}`,
-            time: m.uploadDateFormatted || m.uploadDate || "Recently",
+            time: m.uploadDateFormatted || formatDate(m.uploadDate || m.createdAt),
             icon: "bi-file-earmark-pdf-fill",
             color: "text-danger bg-danger-subtle"
         });
@@ -57,7 +59,7 @@ function RecentActivities({
     notices.slice(-3).reverse().forEach(n => {
         rawActivities.push({
             title: `Notice posted: ${n.title}`,
-            time: n.dateFormatted || n.date || "Recently",
+            time: n.dateFormatted || formatDate(n.date || n.createdAt),
             icon: "bi-megaphone-fill",
             color: "text-warning bg-warning-subtle"
         });

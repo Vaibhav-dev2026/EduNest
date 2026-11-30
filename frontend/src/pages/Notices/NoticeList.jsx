@@ -10,6 +10,7 @@ import EmptyState from "../../components/common/EmptyState";
 
 import { getNotices, deleteNotice } from "../../services/noticeService";
 import { subscribeToEvents } from "../../services/socketService";
+import { formatDate } from "../../utils/helpers";
 
 function NoticeList() {
     const [search, setSearch] = useState("");
@@ -143,12 +144,12 @@ function NoticeList() {
                                         </td>
                                         <td>
                                             <small className="text-muted">
-                                                {notice.publishDate || notice.dateFormatted || notice.date || "—"}
+                                                {formatDate(notice.dateFormatted || notice.publishDate || notice.date)}
                                             </small>
                                         </td>
                                         <td>
                                             <small className="text-muted">
-                                                {notice.expiryDate || "—"}
+                                                {formatDate(notice.expiryDate)}
                                             </small>
                                         </td>
                                         <td>

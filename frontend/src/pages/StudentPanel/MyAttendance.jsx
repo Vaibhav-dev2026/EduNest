@@ -7,6 +7,7 @@ import EmptyState from "../../components/common/EmptyState";
 import { getCurrentUser } from "../../services/authService";
 import { getAttendance } from "../../services/attendanceService";
 import { subscribeToEvents } from "../../services/socketService";
+import { formatDate } from "../../utils/helpers";
 
 function MyAttendance() {
     const user = getCurrentUser() || {};
@@ -105,7 +106,7 @@ function MyAttendance() {
                                     <tbody>
                                         {attendance.map((record, idx) => (
                                             <tr key={record._id || idx}>
-                                                <td>{record.attendanceDate}</td>
+                                                <td>{formatDate(record.attendanceDateFormatted || record.attendanceDate)}</td>
                                                 <td>{record.batchName || record.batch || "—"}</td>
                                                 <td>
                                                     <span className={`badge ${record.status === 'Present' ? 'bg-success' : record.status === 'Absent' ? 'bg-danger' : 'bg-warning'}`}>

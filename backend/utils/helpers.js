@@ -12,7 +12,17 @@ export function isValidObjectId(value) {
  * Returns "Not Available" if the value is missing or invalid.
  */
 export function formatDateDDMMYYYY(dateValue) {
-    if (!dateValue) return "Not Available";
+    if (!dateValue || dateValue === "Not Available" || dateValue === "—") return "Not Available";
+    if (typeof dateValue === "string") {
+        const trimmed = dateValue.trim();
+        if (/^\d{2}\/\d{2}\/\d{4}$/.test(trimmed)) return trimmed;
+        if (/^\d{4}-\d{2}-\d{2}/.test(trimmed)) {
+            const parts = trimmed.split("T")[0].split("-");
+            if (parts.length === 3) {
+                return `${parts[2]}/${parts[1]}/${parts[0]}`;
+            }
+        }
+    }
     const d = new Date(dateValue);
     if (isNaN(d.getTime())) return "Not Available";
     const dd = String(d.getDate()).padStart(2, "0");

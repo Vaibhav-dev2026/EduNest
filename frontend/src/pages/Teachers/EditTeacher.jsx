@@ -35,6 +35,7 @@ function EditTeacher() {
     const [originalTeacher, setOriginalTeacher] = useState(null);
     const [loading, setLoading] = useState(true);
     const [errors, setErrors] = useState({});
+    const [showPassword, setShowPassword] = useState(false);
     const [isSaving, setIsSaving] = useState(false);
     const [apiError, setApiError] = useState(null);
     const [apiSuccess, setApiSuccess] = useState(null);
@@ -109,7 +110,9 @@ function EditTeacher() {
             if (mobileErr) validationErrors.mobile = mobileErr;
         }
 
-        if (teacher.email) {
+        if (!teacher.email || !teacher.email.trim()) {
+            validationErrors.email = "Email Address is required.";
+        } else {
             const emailErr = validateEmail(teacher.email, false);
             if (emailErr) validationErrors.email = emailErr;
         }
@@ -133,6 +136,10 @@ function EditTeacher() {
             if (isNaN(salNum) || salNum < 0) {
                 validationErrors.salary = "Salary must be a non-negative amount";
             }
+        }
+
+        if (teacher.loginPassword && teacher.loginPassword.length < 6) {
+            validationErrors.loginPassword = "Password must be at least 6 characters.";
         }
 
         setErrors(validationErrors);
@@ -303,7 +310,7 @@ function EditTeacher() {
                             {/* Email */}
                             <div className="col-md-6 mb-3">
                                 <label className="form-label fw-semibold">
-                                    Email Address
+                                    Email Address <span className="text-danger">*</span>
                                 </label>
                                 <Input
                                     type="email"
@@ -437,6 +444,48 @@ function EditTeacher() {
                                     value={teacher.address || ""}
                                     onChange={handleChange}
                                 ></textarea>
+                            </div>
+
+                            {/* Login Credentials & Password Management */}
+                            <div className="col-12 mt-3 mb-2">
+                                <h6 className="fw-bold text-dark border-bottom pb-2">
+                                    <i className="bi bi-shield-lock me-2 text-primary"></i>
+                                    Account & Password Management
+                                </h6>
+                            </div>
+
+                            <div className="col-md-6 mb-3">
+                                <label className="form-label fw-semibold">Login Email</label>
+                                <Input
+                                    type="email"
+                                    value={teacher.email || ""}
+                                    disabled
+                                    className="bg-light"
+                                />
+                                <small className="text-muted">Faculty member logs in using this email address</small>
+                            </div>
+
+                            <div className="col-md-6 mb-3">
+                                <label className="form-label fw-semibold">New Login Password</label>
+                                <div className="input-group">
+                                    <Input
+                                        type={showPassword ? "text" : "password"}
+                                        name="loginPassword"
+                                        value={teacher.loginPassword || ""}
+                                        onChange={handleChange}
+                                        placeholder="Leave blank to keep existing password"
+                                        className={errors.loginPassword ? "is-invalid" : ""}
+                                    />
+                                    <button
+                                        type="button"
+                                        className="btn btn-outline-secondary"
+                                        onClick={() => setShowPassword(p => !p)}
+                                    >
+                                        <i className={`bi ${showPassword ? "bi-eye-slash" : "bi-eye"}`}></i>
+                                    </button>
+                                </div>
+                                {errors.loginPassword && <small className="text-danger d-block mt-1">{errors.loginPassword}</small>}
+                                <small className="text-muted">Only fill this if you want to reset/change the faculty member's password</small>
                             </div>
                         </div>
 

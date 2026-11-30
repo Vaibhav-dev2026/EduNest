@@ -13,6 +13,7 @@ import { getStudents } from "../../services/studentService";
 import { getCourses } from "../../services/courseService";
 import { getBatches } from "../../services/batchService";
 import { subscribeToEvents } from "../../services/socketService";
+import { formatDate } from "../../utils/helpers";
 
 function FeeList() {
     const [search, setSearch] = useState("");
@@ -242,7 +243,7 @@ function FeeList() {
                                                 {getStatusBadge(fee)}
                                             </td>
                                             <td>
-                                                <small className="text-muted">{fee.paymentDateFormatted || fee.paymentDate || "—"}</small>
+                                                <small className="text-muted">{fee.paymentDateFormatted || formatDate(fee.paymentDate) || "—"}</small>
                                             </td>
                                             <td className="text-end">
                                                 <div className="d-inline-flex gap-1">
