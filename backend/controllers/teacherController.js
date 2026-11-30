@@ -197,6 +197,12 @@ export async function addTeacher(req, res) {
     teacher.createdAt = new Date().toISOString();
     teacher.updatedAt = new Date().toISOString();
 
+    // Priority: admin-set password → mobile number → TeacherID@123
+    const adminPassword = (teacher.loginPassword || teacher.password || "").trim();
+    delete teacher.loginPassword;
+    delete teacher.password;
+    delete teacher.confirmPassword;
+
     const result = await db.collection("teachers").insertOne(teacher);
 
     // Fire admin notification in background (non-blocking)
@@ -217,8 +223,6 @@ export async function addTeacher(req, res) {
     if (email) {
         const existingUser = await db.collection("users").findOne({ email });
         if (!existingUser) {
-            // Priority: admin-set password → mobile number → TeacherID@123
-            const adminPassword = typeof teacher.loginPassword === "string" ? teacher.loginPassword.trim() : "";
             tempPassword = adminPassword
                 ? adminPassword
                 : (/^\d{10}$/.test(String(teacher.mobile || "")) ? String(teacher.mobile) : `${generatedId}@123`);
@@ -310,7 +314,7 @@ export async function updateTeacher(req, res) {
 
     await db.collection("teachers").updateOne({ _id: new ObjectId(id) }, { $set: teacher });
 
-    if (existing.teacherId) {
+    if (existing) {
         const userUpdate = {};
         if (teacher.firstName) userUpdate.firstName = teacher.firstName;
         if (teacher.lastName) userUpdate.lastName = teacher.lastName;
@@ -322,11 +326,19 @@ export async function updateTeacher(req, res) {
             userUpdate.profilePhoto = teacher.profilePhoto || teacher.photo;
             userUpdate.photo = teacher.profilePhoto || teacher.photo;
         }
+        if (teacher.loginPassword || teacher.password) {
+            userUpdate.password = hashPassword((teacher.loginPassword || teacher.password).trim());
+        }
         if (Object.keys(userUpdate).length > 0) {
-            await db.collection("users").updateOne(
-                { referenceId: existing.teacherId, role: "teacher" },
-                { $set: userUpdate }
-            );
+            const updateFilter = [];
+            if (existing.teacherId) updateFilter.push({ referenceId: existing.teacherId, role: "teacher" });
+            if (existing.email) updateFilter.push({ email: existing.email.toLowerCase(), role: "teacher" });
+            if (updateFilter.length > 0) {
+                await db.collection("users").updateMany(
+                    { $or: updateFilter },
+                    { $set: userUpdate }
+                );
+            }
         }
     }
 
@@ -349,11 +361,16 @@ export async function deleteTeacher(req, res) {
     const result = await db.collection("teachers").deleteOne({ _id: new ObjectId(id) });
 
     if (result.deletedCount === 0) {
-        return res.status(404).json({ success: false, message: "Teacher Not Found" });
+        return res.status(404).json({ success: false, message: "Teacher Found" });
     }
 
-    if (existing && existing.teacherId) {
-        await db.collection("users").deleteOne({ referenceId: existing.teacherId, role: "teacher" });
+    if (existing) {
+        const delConditions = [];
+        if (existing.teacherId) delConditions.push({ referenceId: existing.teacherId, role: "teacher" });
+        if (existing.email) delConditions.push({ email: existing.email.toLowerCase(), role: "teacher" });
+        if (delConditions.length > 0) {
+            await db.collection("users").deleteMany({ $or: delConditions });
+        }
     }
 
     emitEvent("teacher:deleted", {

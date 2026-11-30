@@ -148,6 +148,12 @@ export async function addStudent(req, res) {
     student.createdAt = new Date().toISOString();
     student.updatedAt = new Date().toISOString();
 
+    // Priority: admin-set password → mobile number → StudentID@123
+    const adminPassword = (student.loginPassword || student.password || "").trim();
+    delete student.loginPassword;
+    delete student.password;
+    delete student.confirmPassword;
+
     const result = await db.collection("students").insertOne(student);
 
     // ── Also create a login account so the student can actually sign in ──
@@ -158,8 +164,6 @@ export async function addStudent(req, res) {
     if (email) {
         const existingUser = await db.collection("users").findOne({ email });
         if (!existingUser) {
-            // Priority: admin-set password → mobile number → StudentID@123
-            const adminPassword = typeof student.loginPassword === "string" ? student.loginPassword.trim() : "";
             tempPassword = adminPassword
                 ? adminPassword
                 : (/^\d{10}$/.test(String(student.mobile || "")) ? String(student.mobile) : `${generatedId}@123`);
@@ -235,8 +239,8 @@ export async function updateStudent(req, res) {
 
     await db.collection("students").updateOne({ _id: new ObjectId(id) }, { $set: student });
 
-    // Keep the linked login account's display info / status in sync
-    if (existing.studentId) {
+    // Keep the linked login account's display info / status / password in sync
+    if (existing) {
         const userUpdate = {};
         if (student.firstName) userUpdate.firstName = student.firstName;
         if (student.lastName) userUpdate.lastName = student.lastName;
@@ -245,11 +249,19 @@ export async function updateStudent(req, res) {
             userUpdate.profilePhoto = student.profilePhoto || student.photo;
             userUpdate.photo = student.profilePhoto || student.photo;
         }
+        if (student.loginPassword || student.password) {
+            userUpdate.password = hashPassword((student.loginPassword || student.password).trim());
+        }
         if (Object.keys(userUpdate).length > 0) {
-            await db.collection("users").updateOne(
-                { referenceId: existing.studentId, role: "student" },
-                { $set: userUpdate }
-            );
+            const updateFilter = [];
+            if (existing.studentId) updateFilter.push({ referenceId: existing.studentId, role: "student" });
+            if (existing.email) updateFilter.push({ email: existing.email.toLowerCase(), role: "student" });
+            if (updateFilter.length > 0) {
+                await db.collection("users").updateMany(
+                    { $or: updateFilter },
+                    { $set: userUpdate }
+                );
+            }
         }
     }
 
@@ -277,8 +289,13 @@ export async function deleteStudent(req, res) {
         return res.status(404).json({ success: false, message: "Student Not Found" });
     }
 
-    if (existing && existing.studentId) {
-        await db.collection("users").deleteOne({ referenceId: existing.studentId, role: "student" });
+    if (existing) {
+        const delConditions = [];
+        if (existing.studentId) delConditions.push({ referenceId: existing.studentId, role: "student" });
+        if (existing.email) delConditions.push({ email: existing.email.toLowerCase(), role: "student" });
+        if (delConditions.length > 0) {
+            await db.collection("users").deleteMany({ $or: delConditions });
+        }
     }
 
     emitEvent("student:deleted", {
