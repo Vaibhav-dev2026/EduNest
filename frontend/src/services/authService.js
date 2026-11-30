@@ -46,6 +46,42 @@ export async function signup(userData) {
     return data;
 }
 
+export async function forgotPassword(email) {
+    const response = await fetch(`${API_URL}/forgot-password`, {
+        method: "POST",
+        headers: {
+            "Content-Type": "application/json"
+        },
+        body: JSON.stringify({ email })
+    });
+
+    const data = await response.json();
+
+    if (!response.ok) {
+        throw new Error(data.message || "Failed to process forgot password request");
+    }
+
+    return data;
+}
+
+export async function resetPassword(payload) {
+    const response = await fetch(`${API_URL}/reset-password`, {
+        method: "POST",
+        headers: {
+            "Content-Type": "application/json"
+        },
+        body: JSON.stringify(payload)
+    });
+
+    const data = await response.json();
+
+    if (!response.ok) {
+        throw new Error(data.message || "Failed to reset password");
+    }
+
+    return data;
+}
+
 export function getToken() {
     return (
         sessionStorage.getItem("token") ||
@@ -67,14 +103,26 @@ export function getCurrentUser() {
     }
 }
 
-export function setCurrentSession(token, user) {
+export function setCurrentSession(token, user, rememberMe = true) {
     sessionStorage.setItem("token", token);
     sessionStorage.setItem("isLoggedIn", "true");
     sessionStorage.setItem("user", JSON.stringify(user));
 
-    localStorage.setItem("token", token);
-    localStorage.setItem("isLoggedIn", "true");
-    localStorage.setItem("user", JSON.stringify(user));
+    if (rememberMe) {
+        localStorage.setItem("token", token);
+        localStorage.setItem("isLoggedIn", "true");
+        localStorage.setItem("user", JSON.stringify(user));
+        localStorage.setItem("rememberMe", "true");
+        if (user && user.email) {
+            localStorage.setItem("rememberedEmail", user.email);
+        }
+    } else {
+        localStorage.removeItem("token");
+        localStorage.removeItem("isLoggedIn");
+        localStorage.removeItem("user");
+        localStorage.removeItem("rememberMe");
+        localStorage.removeItem("rememberedEmail");
+    }
 }
 
 export function logout() {
@@ -82,22 +130,10 @@ export function logout() {
     sessionStorage.removeItem("isLoggedIn");
     sessionStorage.removeItem("user");
 
-    const localUser = localStorage.getItem("user");
-
-    if (localUser) {
-        try {
-            const parsed = JSON.parse(localUser);
-            const user = getCurrentUser();
-
-            if (user && parsed.id === user.id) {
-                localStorage.removeItem("token");
-                localStorage.removeItem("isLoggedIn");
-                localStorage.removeItem("user");
-            }
-        } catch (e) {
-            console.error("Failed to clear local session:", e);
-        }
-    }
+    localStorage.removeItem("token");
+    localStorage.removeItem("isLoggedIn");
+    localStorage.removeItem("user");
+    // Preserve rememberedEmail if rememberMe was chosen
 
     window.location.href = "/login";
 }

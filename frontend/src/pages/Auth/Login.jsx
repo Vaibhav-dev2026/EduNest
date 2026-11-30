@@ -8,7 +8,13 @@ import logo from "../../assets/logo/logo.jpeg";
 function Login() {
     const navigate = useNavigate();
 
-    const [loginData, setLoginData] = useState({ email: "", password: "" });
+    const [loginData, setLoginData] = useState(() => {
+        const savedEmail = localStorage.getItem("rememberedEmail") || "";
+        return { email: savedEmail, password: "" };
+    });
+    const [rememberMe, setRememberMe] = useState(() => {
+        return localStorage.getItem("rememberMe") === "true";
+    });
     const [errors, setErrors] = useState({});
     const [showPassword, setShowPassword] = useState(false);
     const [isLoading, setIsLoading] = useState(false);
@@ -44,7 +50,7 @@ function Login() {
         setErrors({});
         try {
             const response = await login(loginData);
-            setCurrentSession(response.token, response.user);
+            setCurrentSession(response.token, response.user, rememberMe);
 
             if (response.user.role === "admin") navigate("/dashboard");
             else if (response.user.role === "teacher") navigate("/teacher/dashboard");
@@ -138,10 +144,19 @@ function Login() {
                 {/* Remember me + Forgot */}
                 <div className="d-flex justify-content-between align-items-center mb-4">
                     <div className="form-check mb-0">
-                        <input className="form-check-input" type="checkbox" id="rememberMe" />
-                        <label className="form-check-label small" htmlFor="rememberMe">Remember me</label>
+                        <input
+                            className="form-check-input"
+                            type="checkbox"
+                            id="rememberMe"
+                            checked={rememberMe}
+                            onChange={(e) => setRememberMe(e.target.checked)}
+                            style={{ cursor: "pointer" }}
+                        />
+                        <label className="form-check-label small" htmlFor="rememberMe" style={{ cursor: "pointer" }}>
+                            Remember me
+                        </label>
                     </div>
-                    <Link to="/forgot-password" className="text-decoration-none small" style={{ color: "var(--primary)" }}>
+                    <Link to="/forgot-password" className="text-decoration-none small fw-medium" style={{ color: "var(--primary)" }}>
                         Forgot password?
                     </Link>
                 </div>

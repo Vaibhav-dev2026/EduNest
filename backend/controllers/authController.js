@@ -177,3 +177,135 @@ export async function signup(req, res) {
         referenceId
     });
 }
+
+export async function forgotPassword(req, res) {
+    const { email } = req.body || {};
+
+    if (!email || !String(email).trim()) {
+        return res.status(400).json({ success: false, message: "Email is required" });
+    }
+
+    const emailTrimmed = String(email).toLowerCase().trim();
+    if (!/^[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}$/i.test(emailTrimmed)) {
+        return res.status(400).json({ success: false, message: "Enter a valid email address" });
+    }
+
+    const db = getDB();
+    const user = await db.collection("users").findOne({ email: emailTrimmed });
+
+    if (!user) {
+        return res.status(404).json({ success: false, message: "No account found with this email address." });
+    }
+
+    if (user.status !== "Active") {
+        return res.status(403).json({ success: false, message: "Account is inactive. Please contact Administrator." });
+    }
+
+    // Generate a 6-digit verification code
+    const resetCode = Math.floor(100000 + Math.random() * 900000).toString();
+    const resetExpires = new Date(Date.now() + 15 * 60 * 1000).toISOString(); // 15 mins validity
+
+    await db.collection("users").updateOne(
+        { _id: user._id },
+        {
+            $set: {
+                resetPasswordCode: resetCode,
+                resetPasswordExpires: resetExpires,
+                updatedAt: new Date().toISOString()
+            }
+        }
+    );
+
+    const userName = `${user.firstName || ""} ${user.lastName || ""}`.trim() || user.fullName || "User";
+    const userRole = (user.role || "user").toUpperCase();
+
+    res.status(200).json({
+        success: true,
+        message: "Verification code generated successfully.",
+        user: {
+            name: userName,
+            role: userRole,
+            email: user.email
+        },
+        resetCode
+    });
+}
+
+export async function resetPassword(req, res) {
+    const { email, resetCode, newPassword } = req.body || {};
+
+    if (!email || !resetCode || !newPassword) {
+        return res.status(400).json({
+            success: false,
+            message: "Email, verification code, and new password are required."
+        });
+    }
+
+    const emailTrimmed = String(email).toLowerCase().trim();
+    const codeTrimmed = String(resetCode).trim();
+    const passwordTrimmed = String(newPassword).trim();
+
+    if (passwordTrimmed.length < 6) {
+        return res.status(400).json({
+            success: false,
+            message: "New password must be at least 6 characters long."
+        });
+    }
+
+    const db = getDB();
+    const user = await db.collection("users").findOne({ email: emailTrimmed });
+
+    if (!user) {
+        return res.status(404).json({ success: false, message: "User account not found." });
+    }
+
+    if (!user.resetPasswordCode || user.resetPasswordCode !== codeTrimmed) {
+        return res.status(400).json({
+            success: false,
+            message: "Invalid verification code. Please check and try again."
+        });
+    }
+
+    if (user.resetPasswordExpires && new Date(user.resetPasswordExpires) < new Date()) {
+        return res.status(400).json({
+            success: false,
+            message: "Verification code has expired. Please request a new code."
+        });
+    }
+
+    const hashedPassword = hashPassword(passwordTrimmed);
+    const now = new Date().toISOString();
+
+    // Update password in users collection and remove one-time reset code
+    await db.collection("users").updateOne(
+        { _id: user._id },
+        {
+            $set: {
+                password: hashedPassword,
+                updatedAt: now
+            },
+            $unset: {
+                resetPasswordCode: "",
+                resetPasswordExpires: ""
+            }
+        }
+    );
+
+    // Also update password sync in students / teachers if stored
+    if (user.role === "student" && user.referenceId) {
+        await db.collection("students").updateMany(
+            { $or: [{ studentId: user.referenceId }, { email: emailTrimmed }] },
+            { $set: { updatedAt: now } }
+        );
+    } else if (user.role === "teacher" && user.referenceId) {
+        await db.collection("teachers").updateMany(
+            { $or: [{ teacherId: user.referenceId }, { email: emailTrimmed }] },
+            { $set: { updatedAt: now } }
+        );
+    }
+
+    res.status(200).json({
+        success: true,
+        message: "Password reset successfully! You can now log in with your new password."
+    });
+}
