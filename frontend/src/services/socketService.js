@@ -80,6 +80,23 @@ export function subscribeToEvents(events, callback) {
 }
 
 /**
+ * Re-authenticates the existing singleton Socket.IO connection with the latest token
+ * without dropping existing event listeners.
+ */
+export function reconnectSocket() {
+    const token = getToken();
+    if (socket) {
+        socket.auth = { token };
+        if (socket.connected) {
+            socket.disconnect();
+        }
+        socket.connect();
+        return socket;
+    }
+    return getSocket();
+}
+
+/**
  * Disconnects and resets the socket instance (e.g. on logout).
  */
 export function disconnectSocket() {

@@ -171,6 +171,16 @@ export async function addFee(req, res) {
     fee.feeId = feeId;
     fee.receiptNo = receiptNo;
 
+    // ── Resolve accurate student name so Dashboard & Notifications always show it ──
+    let resolvedStudentName = (fee.studentName || fee.student || "").trim();
+    if ((!resolvedStudentName || resolvedStudentName === "Not Available") && fee.studentId) {
+        const s = await resolveReference(db, "students", fee.studentId, "studentId");
+        if (s) resolvedStudentName = `${s.firstName || ""} ${s.lastName || ""}`.trim();
+    }
+    if (!resolvedStudentName) resolvedStudentName = "Student";
+    fee.studentName = resolvedStudentName;
+    fee.student = resolvedStudentName;
+
     // ── Compute amounts safely ─────────────────────────────────────────────────
     fee = computeAmounts(fee);
     fee.createdAt = new Date().toISOString();
@@ -179,27 +189,44 @@ export async function addFee(req, res) {
     try {
         const result = await db.collection("fees").insertOne(fee);
 
+        const formattedPaid = Number(fee.paidFee || 0).toLocaleString("en-IN");
+        const modeLabel = fee.paymentMode ? ` via ${fee.paymentMode}` : "";
+
         // Fire student notification in background (non-blocking)
         if (fee.studentId) {
-            const studentName = fee.studentName || fee.student || "Student";
             createNotification(db, {
                 recipientId: String(fee.studentId),
                 recipientRole: "student",
                 title: "Fee Payment Recorded",
-                message: `Your fee payment of ₹${fee.paidFee} has been recorded. Receipt: ${receiptNo}.`,
+                message: `Your fee payment of ₹${formattedPaid}${modeLabel} has been recorded. Receipt: ${receiptNo}.`,
                 type: fee.dueFee <= 0 ? "success" : "info",
                 link: "/student/fees",
                 relatedId: feeId
             }).catch(err => console.error("Fee notification hook error:", err));
         }
 
+        // Fire admin notification in background (non-blocking)
+        createNotification(db, {
+            recipientRole: "admin",
+            title: fee.paidFee > 0 ? "Fee Payment Accepted" : "New Fee Record Added",
+            message: fee.paidFee > 0
+                ? `₹${formattedPaid} accepted from ${resolvedStudentName} (${fee.studentId})${modeLabel}. Receipt: ${receiptNo}.`
+                : `Fee record created for ${resolvedStudentName} (${fee.studentId}). Receipt: ${receiptNo}.`,
+            type: "success",
+            link: "/fees",
+            relatedId: feeId
+        }).catch(err => console.error("Admin fee notification hook error:", err));
+
         emitEvent("fees:created", {
             feeId,
             receiptNo,
             studentId: fee.studentId,
+            studentName: resolvedStudentName,
             paidFee: fee.paidFee,
             dueFee: fee.dueFee,
+            paymentMode: fee.paymentMode,
             status: fee.status,
+            createdAt: fee.createdAt,
         });
 
         res.status(201).json({
@@ -236,10 +263,17 @@ export async function updateFee(req, res) {
     if (!isValidObjectId(id)) return res.status(400).json({ success: false, message: "Invalid Fee Id" });
 
     const db = getDB();
+    const existingFee = await db.collection("fees").findOne({ _id: new ObjectId(id) });
+    if (!existingFee) return res.status(404).json({ success: false, message: "Fee Record Not Found" });
+
     let fee = { ...req.body };
     delete fee._id;
     delete fee.feeId;       // Never change the unique fee identifier
     delete fee.receiptNo;   // Never update the unique receipt number
+
+    // Preserve existing amounts if not supplied in a partial update
+    if (fee.totalFee === undefined) fee.totalFee = existingFee.totalFee ?? existingFee.totalFees ?? 0;
+    if (fee.paidFee === undefined) fee.paidFee = existingFee.paidFee ?? existingFee.paidAmount ?? 0;
 
     // ── Validate transactionId uniqueness if being updated ────────────────────
     if ("transactionId" in fee) {
@@ -274,13 +308,53 @@ export async function updateFee(req, res) {
         if (result.matchedCount === 0) return res.status(404).json({ success: false, message: "Fee Record Not Found" });
 
         const updatedFee = await db.collection("fees").findOne({ _id: new ObjectId(id) });
+
+        // Resolve student name for notifications & real-time events
+        let resolvedStudentName = (updatedFee?.studentName || updatedFee?.student || "").trim();
+        if ((!resolvedStudentName || resolvedStudentName === "Not Available") && updatedFee?.studentId) {
+            const s = await resolveReference(db, "students", updatedFee.studentId, "studentId");
+            if (s) resolvedStudentName = `${s.firstName || ""} ${s.lastName || ""}`.trim();
+        }
+        if (!resolvedStudentName) resolvedStudentName = "Student";
+
+        const prevPaid = Number(existingFee.paidFee ?? existingFee.paidAmount ?? 0) || 0;
+        const newPaid = Number(updatedFee?.paidFee ?? 0) || 0;
+        if (newPaid !== prevPaid || updatedFee?.status !== existingFee.status) {
+            const formattedPaid = newPaid.toLocaleString("en-IN");
+            const modeLabel = updatedFee?.paymentMode && updatedFee.paymentMode !== "Not Available" ? ` via ${updatedFee.paymentMode}` : "";
+            const receipt = updatedFee?.receiptNo || "";
+
+            if (updatedFee?.studentId) {
+                createNotification(db, {
+                    recipientId: String(updatedFee.studentId),
+                    recipientRole: "student",
+                    title: "Fee Payment Updated",
+                    message: `Your fee record has been updated: ₹${formattedPaid} paid (${updatedFee.status}). Receipt: ${receipt}.`,
+                    type: updatedFee.dueFee <= 0 ? "success" : "info",
+                    link: "/student/fees",
+                    relatedId: updatedFee.feeId
+                }).catch(err => console.error("Fee update notification error:", err));
+            }
+
+            createNotification(db, {
+                recipientRole: "admin",
+                title: "Fee Payment Updated",
+                message: `Fee updated for ${resolvedStudentName} (${updatedFee?.studentId || ""}): ₹${formattedPaid}${modeLabel} (${updatedFee?.status}).`,
+                type: "success",
+                link: "/fees",
+                relatedId: updatedFee?.feeId
+            }).catch(err => console.error("Admin fee update notification error:", err));
+        }
+
         emitEvent("fees:updated", {
             id,
             feeId: updatedFee?.feeId,
             studentId: updatedFee?.studentId,
+            studentName: resolvedStudentName,
             paidFee: updatedFee?.paidFee,
             dueFee: updatedFee?.dueFee,
-            status: updatedFee?.status
+            status: updatedFee?.status,
+            updatedAt: updatedFee?.updatedAt
         });
 
         res.status(200).json({ success: true, message: "Fee Record Updated Successfully" });

@@ -11,10 +11,9 @@ export function NotificationProvider({ children }) {
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState(null);
 
-    const user = getCurrentUser();
-
     const fetchNotifications = useCallback(async (isBackground = false) => {
-        if (!user) {
+        const currentUser = getCurrentUser();
+        if (!currentUser) {
             setNotifications([]);
             setUnreadCount(0);
             return;
@@ -37,8 +36,7 @@ export function NotificationProvider({ children }) {
         } finally {
             if (!isBackground) setLoading(false);
         }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [user?.email, user?.role]);
+    }, []);
 
     useEffect(() => {
         fetchNotifications();
@@ -74,14 +72,20 @@ export function NotificationProvider({ children }) {
             }
         };
 
+        const handleAuthChanged = () => {
+            fetchNotifications(false);
+        };
+
         document.addEventListener("visibilitychange", handleVisibilityChange);
         window.addEventListener("focus", handleVisibilityChange);
+        window.addEventListener("auth:changed", handleAuthChanged);
 
         return () => {
             unsubscribe();
             clearInterval(intervalId);
             document.removeEventListener("visibilitychange", handleVisibilityChange);
             window.removeEventListener("focus", handleVisibilityChange);
+            window.removeEventListener("auth:changed", handleAuthChanged);
         };
     }, [fetchNotifications]);
 

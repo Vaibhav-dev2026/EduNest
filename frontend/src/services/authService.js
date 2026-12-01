@@ -1,3 +1,5 @@
+import { reconnectSocket, disconnectSocket } from "./socketService";
+
 // Backend API URL
 // Local development:
 // REACT_APP_API_URL=http://localhost:5000
@@ -123,6 +125,9 @@ export function setCurrentSession(token, user, rememberMe = true) {
         localStorage.removeItem("rememberMe");
         localStorage.removeItem("rememberedEmail");
     }
+
+    reconnectSocket();
+    window.dispatchEvent(new Event("auth:changed"));
 }
 
 export function logout() {
@@ -135,5 +140,7 @@ export function logout() {
     localStorage.removeItem("user");
     // Preserve rememberedEmail if rememberMe was chosen
 
+    disconnectSocket();
+    window.dispatchEvent(new Event("auth:changed"));
     window.location.href = "/login";
 }
