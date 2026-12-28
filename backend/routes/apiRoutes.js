@@ -200,7 +200,7 @@ export default async function apiRoutes(req, res) {
     if (url === "/students" && method === "GET") {
         const user = await authenticateRequest(req, res, ["admin", "teacher", "student"]);
         if (!user) return;
-        return runTenantHandler(req, res, user, getStudents);
+        return runTenantHandler(req, res, user, getStudents, user);
     }
 
     if (url === "/students" && method === "POST") {
@@ -214,12 +214,12 @@ export default async function apiRoutes(req, res) {
         if (method === "GET") {
             const user = await authenticateRequest(req, res, ["admin", "teacher", "student"]);
             if (!user) return;
-            return runTenantHandler(req, res, user, getStudentById, id);
+            return runTenantHandler(req, res, user, getStudentById, id, user);
         }
         if (method === "PUT") {
             const user = await authenticateRequest(req, res, ["admin", "student"]);
             if (!user) return;
-            return runTenantHandler(req, res, user, updateStudent, id);
+            return runTenantHandler(req, res, user, updateStudent, id, user);
         }
         if (method === "DELETE") {
             const user = await authenticateRequest(req, res, ["admin"]);
@@ -342,7 +342,7 @@ export default async function apiRoutes(req, res) {
     if (url === "/attendance" && method === "GET") {
         const user = await authenticateRequest(req, res, ["admin", "teacher", "student"]);
         if (!user) return;
-        return runTenantHandler(req, res, user, getAttendance);
+        return runTenantHandler(req, res, user, getAttendance, user);
     }
     if (url === "/attendance" && method === "POST") {
         const user = await authenticateRequest(req, res, ["admin", "teacher"]);
@@ -354,7 +354,7 @@ export default async function apiRoutes(req, res) {
         if (method === "GET") {
             const user = await authenticateRequest(req, res, ["admin", "teacher", "student"]);
             if (!user) return;
-            return runTenantHandler(req, res, user, getAttendanceById, id);
+            return runTenantHandler(req, res, user, getAttendanceById, id, user);
         }
         if (method === "PUT") {
             const user = await authenticateRequest(req, res, ["admin", "teacher"]);
@@ -374,7 +374,7 @@ export default async function apiRoutes(req, res) {
     if (url === "/fees" && method === "GET") {
         const user = await authenticateRequest(req, res, ["admin", "teacher", "student"]);
         if (!user) return;
-        return runTenantHandler(req, res, user, getFees);
+        return runTenantHandler(req, res, user, getFees, user);
     }
     if (url === "/fees" && method === "POST") {
         const user = await authenticateRequest(req, res, ["admin"]);
@@ -386,7 +386,7 @@ export default async function apiRoutes(req, res) {
         if (method === "GET") {
             const user = await authenticateRequest(req, res, ["admin", "teacher", "student"]);
             if (!user) return;
-            return runTenantHandler(req, res, user, getFeeById, id);
+            return runTenantHandler(req, res, user, getFeeById, id, user);
         }
         if (method === "PUT") {
             const user = await authenticateRequest(req, res, ["admin"]);
@@ -406,7 +406,7 @@ export default async function apiRoutes(req, res) {
     if (url === "/materials" && method === "GET") {
         const user = await authenticateRequest(req, res, ["admin", "teacher", "student"]);
         if (!user) return;
-        return runTenantHandler(req, res, user, getMaterials);
+        return runTenantHandler(req, res, user, getMaterials, user);
     }
     if (url === "/materials" && method === "POST") {
         const user = await authenticateRequest(req, res, ["admin", "teacher"]);
@@ -418,7 +418,7 @@ export default async function apiRoutes(req, res) {
         if (method === "GET") {
             const user = await authenticateRequest(req, res, ["admin", "teacher", "student"]);
             if (!user) return;
-            return runTenantHandler(req, res, user, getMaterialById, id);
+            return runTenantHandler(req, res, user, getMaterialById, id, user);
         }
         if (method === "DELETE") {
             const user = await authenticateRequest(req, res, ["admin", "teacher"]);
@@ -433,7 +433,7 @@ export default async function apiRoutes(req, res) {
     if (url === "/notices" && method === "GET") {
         const user = await authenticateRequest(req, res, ["admin", "teacher", "student"]);
         if (!user) return;
-        return runTenantHandler(req, res, user, getNotices);
+        return runTenantHandler(req, res, user, getNotices, user);
     }
     if (url === "/notices" && method === "POST") {
         const user = await authenticateRequest(req, res, ["admin", "teacher"]);
@@ -445,7 +445,7 @@ export default async function apiRoutes(req, res) {
         if (method === "GET") {
             const user = await authenticateRequest(req, res, ["admin", "teacher", "student"]);
             if (!user) return;
-            return runTenantHandler(req, res, user, getNoticeById, id);
+            return runTenantHandler(req, res, user, getNoticeById, id, user);
         }
         if (method === "PUT") {
             const user = await authenticateRequest(req, res, ["admin", "teacher"]);

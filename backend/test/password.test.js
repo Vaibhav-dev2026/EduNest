@@ -8,6 +8,12 @@ test("password hashing verifies the same password", async () => {
     assert.equal(await verifyPassword("wrong-password", hash), false);
 });
 
+test("legacy short passwords can be upgraded without weakening new password validation", async () => {
+    const stored = await hashPassword("short", { minimumLength: 1 });
+    assert.equal(await verifyPassword("short", stored), true);
+    await assert.rejects(() => hashPassword("short"), /at least 8 characters/);
+});
+
 test("legacy plain-text passwords remain login-compatible", async () => {
     assert.equal(await verifyPassword("legacy-password", "legacy-password"), true);
     assert.equal(await verifyPassword("wrong-password", "legacy-password"), false);

@@ -2,6 +2,8 @@ import crypto from "crypto";
 import { ObjectId } from "mongodb";
 import { getDB, getRawDB } from "../config/database.js";
 import { hashPassword } from "../utils/password.js";
+import { queueEmail } from "../services/emailService.js";
+import { generateOtp, hashOtp } from "../utils/password.js";
 
 function slugify(value) {
     return String(value || "")
@@ -48,6 +50,11 @@ export async function registerInstitute(req, res) {
                 success: false,
                 message: "Institute name, slug, owner name, email and password are required"
             }));
+        }
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
+            || /@(?:example\.(?:com|org|net|test)|test|invalid|localhost)$/i.test(email)) {
+            res.writeHead(400, { "Content-Type": "application/json" });
+            return res.end(JSON.stringify({ success: false, message: "Enter a valid, deliverable owner email address" }));
         }
         if (password.length < 8) {
             res.writeHead(400, { "Content-Type": "application/json" });
@@ -120,6 +127,28 @@ export async function registerInstitute(req, res) {
             isPrimary: true,
             createdAt: now,
             updatedAt: now
+        });
+
+        const otp = generateOtp();
+        await db.collection("emailVerifications").insertOne({
+            userId: userResult.insertedId,
+            tenantId: tenantResult.insertedId,
+            email,
+            purpose: "email_verification",
+            otpHash: hashOtp(otp),
+            attempts: 0,
+            expiresAt: new Date(now.getTime() + 10 * 60 * 1000),
+            resendAt: new Date(now.getTime() + 60 * 1000),
+            used: false,
+            createdAt: now,
+            updatedAt: now
+        });
+        await queueEmail({
+            tenantId: tenantResult.insertedId,
+            to: email,
+            subject: "Verify your EduNest email",
+            template: "otp",
+            params: { name: fullName, otp, purpose: "email_verification" }
         });
 
         await db.collection("auditLogs").insertOne({

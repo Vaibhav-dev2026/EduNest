@@ -48,28 +48,28 @@ function InstituteRegistration() {
                     {success && <div className="alert alert-success">{success}</div>}
                     <form onSubmit={submit}>
                         <div className="mb-3">
-                            <label className="form-label">Institute name</label>
-                            <input className="form-control" name="name" value={form.name} onChange={updateField} required />
+                            <label className="form-label" htmlFor="institute-name">Institute name</label>
+                            <input id="institute-name" className="form-control" name="name" value={form.name} onChange={updateField} required />
                         </div>
                         <div className="mb-3">
-                            <label className="form-label">Workspace slug</label>
-                            <input className="form-control" name="slug" value={form.slug} onChange={updateField} required />
+                            <label className="form-label" htmlFor="workspace-slug">Workspace slug</label>
+                            <input id="workspace-slug" className="form-control" name="slug" value={form.slug} onChange={updateField} required />
                         </div>
                         <div className="mb-3">
-                            <label className="form-label">Owner full name</label>
-                            <input className="form-control" name="fullName" value={form.fullName} onChange={updateField} required />
+                            <label className="form-label" htmlFor="owner-name">Owner full name</label>
+                            <input id="owner-name" className="form-control" name="fullName" value={form.fullName} onChange={updateField} required />
                         </div>
                         <div className="mb-3">
-                            <label className="form-label">Email</label>
-                            <input className="form-control" type="email" name="email" value={form.email} onChange={updateField} required />
+                            <label className="form-label" htmlFor="owner-email">Email</label>
+                            <input id="owner-email" className="form-control" type="email" name="email" value={form.email} onChange={updateField} required />
                         </div>
                         <div className="mb-3">
-                            <label className="form-label">Phone</label>
-                            <input className="form-control" name="phone" value={form.phone} onChange={updateField} />
+                            <label className="form-label" htmlFor="owner-phone">Phone</label>
+                            <input id="owner-phone" className="form-control" name="phone" value={form.phone} onChange={updateField} />
                         </div>
                         <div className="mb-3">
-                            <label className="form-label">Password</label>
-                            <input className="form-control" type="password" name="password" value={form.password} onChange={updateField} minLength="8" required />
+                            <label className="form-label" htmlFor="owner-password">Password</label>
+                            <input id="owner-password" className="form-control" type="password" name="password" value={form.password} onChange={updateField} minLength="8" required />
                         </div>
                         <button className="btn btn-primary w-100" type="submit">Register Institute</button>
                     </form>

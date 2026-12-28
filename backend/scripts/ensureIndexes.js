@@ -40,7 +40,7 @@ const indexDefinitions = {
     notifications: [{ key: { tenantId: 1, recipientId: 1, createdAt: -1 } }],
     paymentAttempts: [{ key: { tenantId: 1, providerOrderId: 1 }, options: { unique: true, sparse: true } }],
     webhookDeliveries: [{ key: { provider: 1, eventId: 1 }, options: { unique: true } }],
-    emailOutbox: [{ key: { status: 1, nextAttemptAt: 1 } }, { key: { eventKey: 1 }, options: { sparse: true } }],
+    emailOutbox: [{ key: { status: 1, nextAttemptAt: 1 } }, { key: { eventKey: 1 }, options: { unique: true } }],
     emailVerifications: [{ key: { userId: 1 }, options: { unique: true } }],
     passwordResets: [{ key: { userId: 1 }, options: { unique: true } }],
     classSchedules: [{ key: { tenantId: 1, startAt: 1 } }],

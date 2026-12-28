@@ -3,8 +3,8 @@ import { promisify } from "util";
 
 const scrypt = promisify(crypto.scrypt);
 
-export async function hashPassword(password) {
-    if (typeof password !== "string" || password.length < 8) {
+export async function hashPassword(password, { minimumLength = 8 } = {}) {
+    if (typeof password !== "string" || password.length < minimumLength) {
         throw new Error("Password must be at least 8 characters");
     }
     const salt = crypto.randomBytes(16).toString("hex");

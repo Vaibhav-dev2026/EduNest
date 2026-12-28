@@ -6,6 +6,7 @@ import Login from "../pages/Auth/Login";
 import Signup from "../pages/Auth/Signup";
 import ForgotPassword from "../pages/Auth/ForgotPassword";
 import InstituteRegistration from "../pages/Auth/InstituteRegistration";
+import VerifyEmail from "../pages/Auth/VerifyEmail";
 
 /* =========================== ADMIN =========================== */
 import Dashboard from "../pages/Dashboard/Dashboard";
@@ -63,6 +64,7 @@ function AppRoutes() {
                 <Route path="/signup" element={<Signup />} />
                 <Route path="/forgot-password" element={<ForgotPassword />} />
                 <Route path="/institutes/register" element={<InstituteRegistration />} />
+                <Route path="/verify-email" element={<VerifyEmail />} />
 
                 {/* ADMIN ROUTES */}
                 <Route element={<RoleRoute allowedRoles={["admin"]} />}>

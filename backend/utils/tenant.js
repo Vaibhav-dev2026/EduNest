@@ -48,6 +48,7 @@ export async function resolveTenantContext(user, req) {
         membership = selectedId
             ? memberships.find(item => String(item.tenantId) === String(selectedId))
             : null;
+        if (!membership) return null;
     } else {
         membership = memberships.find(item => item.isPrimary) || memberships[0] || null;
     }
@@ -68,7 +69,7 @@ export async function resolveTenantContext(user, req) {
     if (!membership.role) return null;
 
     const tenant = await db.collection("tenants").findOne({ _id: new ObjectId(String(membership.tenantId)) });
-    if (!tenant || tenant.status === "suspended") return null;
+    if (!tenant || !["active", "trial"].includes(String(tenant.status).toLowerCase())) return null;
 
     return {
         tenantId: tenant._id,
@@ -81,5 +82,5 @@ export async function resolveTenantContext(user, req) {
 
 export function tenantFilter(context, filter = {}) {
     if (!context?.tenantId) return { ...filter };
-    return { tenantId: context.tenantId, ...filter };
+    return { ...filter, tenantId: context.tenantId };
 }

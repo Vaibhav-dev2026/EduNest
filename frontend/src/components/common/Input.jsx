@@ -38,7 +38,9 @@ function Input({
 
     minLength,
 
-    accept
+    accept,
+    inputMode,
+    pattern
 
 }) {
 
@@ -81,6 +83,8 @@ function Input({
             minLength={minLength}
 
             accept={accept}
+            inputMode={inputMode}
+            pattern={pattern}
 
             className={`form-control ${className}`}
 

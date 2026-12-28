@@ -1,6 +1,22 @@
 import { ObjectId } from "mongodb";
 import { getDB } from "../config/database.js";
 
+async function getStudentScope(db, user) {
+    if (String(user?.role || "").toLowerCase() !== "student") return {};
+    const identity = [];
+    if (user.referenceId) identity.push({ studentId: user.referenceId });
+    if (user.email) identity.push({ email: String(user.email).toLowerCase() });
+    const student = identity.length
+        ? await db.collection("students").findOne({ $or: identity })
+        : null;
+    const ids = [user.referenceId, student?.studentId, student?._id ? String(student._id) : null]
+        .filter(Boolean)
+        .map(String);
+    const clauses = ids.map(studentId => ({ studentId }));
+    if (user.email) clauses.push({ studentEmail: String(user.email).toLowerCase() });
+    return clauses.length ? { $or: clauses } : { studentId: "__no_student_record__" };
+}
+
 export async function home(req, res) {
 
     res.writeHead(200, {
@@ -14,15 +30,16 @@ export async function home(req, res) {
 
 }
 
-export async function getStudents(req, res) {
+export async function getStudents(req, res, user = null) {
 
     try {
 
         const db = getDB();
 
+        const scope = await getStudentScope(db, user);
         const students = await db
             .collection("students")
-            .find({})
+            .find(scope)
             .toArray();
 
         const cache = {};
@@ -86,16 +103,20 @@ export async function getStudents(req, res) {
 
 }
 
-export async function getStudentById(req, res, id) {
+export async function getStudentById(req, res, id, user = null) {
 
     try {
 
         const db = getDB();
 
+        const ownership = String(user?.role || "").toLowerCase() === "student"
+            ? await getStudentScope(db, user)
+            : {};
         const student = await db
             .collection("students")
             .findOne({
-                _id: new ObjectId(id)
+                _id: new ObjectId(id),
+                ...ownership
             });
 
         if (!student) {
@@ -224,7 +245,7 @@ export async function addStudent(req, res) {
 
 }
 
-export async function updateStudent(req, res, id) {
+export async function updateStudent(req, res, id, user = null) {
 
     let body = "";
 
@@ -242,6 +263,19 @@ export async function updateStudent(req, res, id) {
 
             const student = JSON.parse(body);
             delete student._id;
+            delete student.tenantId;
+
+            if (String(user?.role || "").toLowerCase() === "student") {
+                const ownership = await getStudentScope(db, user);
+                const ownsStudent = await db.collection("students").findOne({
+                    _id: new ObjectId(id),
+                    ...ownership
+                });
+                if (!ownsStudent) {
+                    res.writeHead(404, { "Content-Type": "application/json" });
+                    return res.end(JSON.stringify({ success: false, message: "Student Not Found" }));
+                }
+            }
 
             await db
                 .collection("students")
@@ -792,10 +826,11 @@ export async function deleteBatch(req, res, id) {
 // ATTENDANCE MODULE
 // =======================
 
-export async function getAttendance(req, res) {
+export async function getAttendance(req, res, user = null) {
     try {
         const db = getDB();
-        const records = await db.collection("attendance").find({}).sort({ createdAt: -1 }).toArray();
+        const scope = await getStudentScope(db, user);
+        const records = await db.collection("attendance").find(scope).sort({ createdAt: -1 }).toArray();
 
         // For records missing studentName/batchName, map from collections
         const needsMapping = records.some(r => !r.studentName || !r.batchName);
@@ -836,10 +871,11 @@ export async function getAttendance(req, res) {
     }
 }
 
-export async function getAttendanceById(req, res, id) {
+export async function getAttendanceById(req, res, id, user = null) {
     try {
         const db = getDB();
-        const record = await db.collection("attendance").findOne({ _id: new ObjectId(id) });
+        const ownership = await getStudentScope(db, user);
+        const record = await db.collection("attendance").findOne({ _id: new ObjectId(id), ...ownership });
         if (!record) {
             res.writeHead(404, { "Content-Type": "application/json" });
             return res.end(JSON.stringify({ success: false, message: "Record Not Found" }));
@@ -976,10 +1012,11 @@ export async function deleteAttendance(req, res, id) {
 // FEES MODULE
 // =======================
 
-export async function getFees(req, res) {
+export async function getFees(req, res, user = null) {
     try {
         const db = getDB();
-        const fees = await db.collection("fees").find({}).sort({ createdAt: -1 }).toArray();
+        const scope = await getStudentScope(db, user);
+        const fees = await db.collection("fees").find(scope).sort({ createdAt: -1 }).toArray();
 
         const cache = {};
         const enriched = [];
@@ -1020,10 +1057,11 @@ export async function getFees(req, res) {
     }
 }
 
-export async function getFeeById(req, res, id) {
+export async function getFeeById(req, res, id, user = null) {
     try {
         const db = getDB();
-        const fee = await db.collection("fees").findOne({ _id: new ObjectId(id) });
+        const ownership = await getStudentScope(db, user);
+        const fee = await db.collection("fees").findOne({ _id: new ObjectId(id), ...ownership });
         if (!fee) {
             res.writeHead(404, { "Content-Type": "application/json" });
             return res.end(JSON.stringify({ success: false, message: "Fee Record Not Found" }));
@@ -1281,12 +1319,23 @@ async function enrichMaterial(db, material, cache = {}) {
     return out;
 }
 
-export async function getMaterials(req, res) {
+export async function getMaterials(req, res, user = null) {
     try {
         const db = getDB();
+        let query = {};
+        if (String(user?.role || "").toLowerCase() === "student") {
+            const studentScope = await getStudentScope(db, user);
+            const student = await db.collection("students").findOne(studentScope);
+            const courseBatch = [];
+            if (student?.courseId) courseBatch.push({ courseId: student.courseId });
+            if (student?.batchId) courseBatch.push({ batchId: student.batchId });
+            query = courseBatch.length
+                ? { $or: [...courseBatch, { audience: "All" }] }
+                : { _id: null };
+        }
         const materials = await db
             .collection("materials")
-            .find({})
+            .find(query)
             .sort({ createdAt: -1 })
             .toArray();
 
@@ -1304,7 +1353,7 @@ export async function getMaterials(req, res) {
     }
 }
 
-export async function getMaterialById(req, res, id) {
+export async function getMaterialById(req, res, id, user = null) {
     try {
         if (!isValidObjectId(id)) {
             res.writeHead(400, { "Content-Type": "application/json" });
@@ -1312,7 +1361,16 @@ export async function getMaterialById(req, res, id) {
         }
 
         const db = getDB();
-        const material = await db.collection("materials").findOne({ _id: new ObjectId(id) });
+        let query = { _id: new ObjectId(id) };
+        if (String(user?.role || "").toLowerCase() === "student") {
+            const student = await db.collection("students").findOne(await getStudentScope(db, user));
+            const allowed = [];
+            if (student?.courseId) allowed.push({ courseId: student.courseId });
+            if (student?.batchId) allowed.push({ batchId: student.batchId });
+            allowed.push({ audience: "All" });
+            query = { ...query, $or: allowed };
+        }
+        const material = await db.collection("materials").findOne(query);
 
         if (!material) {
             res.writeHead(404, { "Content-Type": "application/json" });
@@ -1483,10 +1541,14 @@ export async function deleteMaterial(req, res, id) {
 // NOTICES MODULE
 // =======================
 
-export async function getNotices(req, res) {
+export async function getNotices(req, res, user = null) {
     try {
         const db = getDB();
-        const notices = await db.collection("notices").find({}).sort({ createdAt: -1 }).toArray();
+        let query = {};
+        if (String(user?.role || "").toLowerCase() === "student") {
+            query = { audience: { $in: ["All", "Student", "Students", "student", "students", ""] } };
+        }
+        const notices = await db.collection("notices").find(query).sort({ createdAt: -1 }).toArray();
 
         const enriched = notices.map(notice => {
             const out = { ...notice };
@@ -1509,10 +1571,14 @@ export async function getNotices(req, res) {
     }
 }
 
-export async function getNoticeById(req, res, id) {
+export async function getNoticeById(req, res, id, user = null) {
     try {
         const db = getDB();
-        const notice = await db.collection("notices").findOne({ _id: new ObjectId(id) });
+        let query = { _id: new ObjectId(id) };
+        if (String(user?.role || "").toLowerCase() === "student") {
+            query.audience = { $in: ["All", "Student", "Students", "student", "students", ""] };
+        }
+        const notice = await db.collection("notices").findOne(query);
         if (!notice) {
             res.writeHead(404, { "Content-Type": "application/json" });
             return res.end(JSON.stringify({ success: false, message: "Notice Not Found" }));

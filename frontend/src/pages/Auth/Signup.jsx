@@ -13,8 +13,8 @@ function Signup() {
         fullName: "",
         mobile: "",
         email: "",
+        tenantSlug: "",
         gender: "",
-        role: "student",
         password: "",
         confirmPassword: "",
         terms: false
@@ -44,8 +44,8 @@ function Signup() {
         if (formData.gender === "") {
             validationErrors.gender = "Select Gender";
         }
-        if (formData.password.length < 6) {
-            validationErrors.password = "Minimum 6 characters";
+        if (formData.password.length < 8) {
+            validationErrors.password = "Minimum 8 characters";
         }
         if (formData.password !== formData.confirmPassword) {
             validationErrors.confirmPassword = "Passwords do not match";
@@ -63,8 +63,7 @@ function Signup() {
         if (validateForm()) {
             try {
                 await signup(formData);
-                alert("Account created successfully! 🎉 Now please login.");
-                navigate("/login");
+                navigate("/verify-email", { state: { email: formData.email } });
             } catch (error) {
                 setErrors({ email: error.message || "Failed to sign up" });
             }
@@ -88,7 +87,7 @@ function Signup() {
 
             <form onSubmit={handleSubmit}>
                 <div className="mb-3">
-                    <label className="form-label">Full Name</label>
+                    <label className="form-label" htmlFor="fullName">Full Name</label>
                     <Input
                         type="text"
                         name="fullName"
@@ -102,7 +101,7 @@ function Signup() {
                 </div>
 
                 <div className="mb-3">
-                    <label className="form-label">Mobile Number</label>
+                    <label className="form-label" htmlFor="mobile">Mobile Number</label>
                     <Input
                         type="text"
                         name="mobile"
@@ -116,7 +115,7 @@ function Signup() {
                 </div>
 
                 <div className="mb-3">
-                    <label className="form-label">Email Address</label>
+                    <label className="form-label" htmlFor="email">Email Address</label>
                     <Input
                         type="email"
                         name="email"
@@ -130,8 +129,24 @@ function Signup() {
                 </div>
 
                 <div className="mb-3">
-                    <label className="form-label">Gender</label>
+                    <label className="form-label" htmlFor="tenantSlug">Institute workspace slug</label>
+                    <Input
+                        type="text"
+                        name="tenantSlug"
+                        placeholder="Enter your institute workspace"
+                        value={formData.tenantSlug}
+                        onChange={handleChange}
+                        required
+                    />
+                    {errors.tenantSlug && (
+                        <small className="text-danger">{errors.tenantSlug}</small>
+                    )}
+                </div>
+
+                <div className="mb-3">
+                    <label className="form-label" htmlFor="gender">Gender</label>
                     <select
+                        id="gender"
                         className="form-select"
                         name="gender"
                         value={formData.gender}
@@ -148,23 +163,7 @@ function Signup() {
                 </div>
 
                 <div className="mb-3">
-                    <label className="form-label">Role</label>
-                    <select
-                        className="form-select"
-                        name="role"
-                        value={formData.role}
-                        onChange={handleChange}
-                    >
-                        <option value="admin">Admin</option>
-                        <option value="teacher">Teacher</option>
-                        <option value="student">Student</option>
-                    </select>
-                </div>
-
-
-
-                <div className="mb-3">
-                    <label className="form-label">Password</label>
+                    <label className="form-label" htmlFor="password">Password</label>
                     <Input
                         type="password"
                         name="password"
@@ -178,7 +177,7 @@ function Signup() {
                 </div>
 
                 <div className="mb-3">
-                    <label className="form-label">Confirm Password</label>
+                    <label className="form-label" htmlFor="confirmPassword">Confirm Password</label>
                     <Input
                         type="password"
                         name="confirmPassword"

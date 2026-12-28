@@ -25,6 +25,18 @@ export async function signup(userData) {
     if (!response.ok) {
         throw new Error(data.message || "Failed to create account");
     }
+
+    return data;
+}
+
+export async function verifyEmail(payload) {
+    const response = await fetch(`${API_URL}/auth/email/verify`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.message || "Failed to verify email");
     return data;
 }
 

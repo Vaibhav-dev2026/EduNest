@@ -157,20 +157,6 @@ export async function authenticateRequest(req, res, allowedRoles = null) {
             return null;
         }
 
-        // Role-based authorization
-        if (allowedRoles && Array.isArray(allowedRoles) && allowedRoles.length > 0) {
-            const userRole = (user.role || "").toLowerCase();
-            const allowed = allowedRoles.map(r => r.toLowerCase());
-            if (!allowed.includes(userRole)) {
-                res.writeHead(403, { "Content-Type": "application/json" });
-                res.end(JSON.stringify({
-                    success: false,
-                    message: "Forbidden: Access denied for your role"
-                }));
-                return null;
-            }
-        }
-
         const tenantContext = await resolveTenantContext(user, req);
         if (!tenantContext) {
             res.writeHead(403, {
@@ -181,6 +167,21 @@ export async function authenticateRequest(req, res, allowedRoles = null) {
                 message: "Forbidden: No active institute workspace is available"
             }));
             return null;
+        }
+
+        if (allowedRoles && Array.isArray(allowedRoles) && allowedRoles.length > 0) {
+            const effectiveRole = tenantContext.isPlatformAdmin
+                ? "platform_super_admin"
+                : String(tenantContext.role || "").toLowerCase();
+            const allowed = allowedRoles.map(role => String(role).toLowerCase());
+            if (!allowed.includes(effectiveRole)) {
+                res.writeHead(403, { "Content-Type": "application/json" });
+                res.end(JSON.stringify({
+                    success: false,
+                    message: "Forbidden: Access denied for your institute role"
+                }));
+                return null;
+            }
         }
 
         user.tenantContext = tenantContext;

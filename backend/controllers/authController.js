@@ -23,6 +23,7 @@ function readJsonBody(req) {
 }
 
 async function createOtpRecord(db, collectionName, user, purpose) {
+    if (!isDeliverableEmail(user.email)) return { skipped: true };
     const now = new Date();
     const existing = await db.collection(collectionName).findOne({ userId: user._id });
     if (existing?.resendAt && existing.resendAt > now) return { cooldown: true };
@@ -57,6 +58,12 @@ async function createOtpRecord(db, collectionName, user, purpose) {
     return { cooldown: false };
 }
 
+function isDeliverableEmail(email) {
+    const normalized = String(email || "").trim().toLowerCase();
+    return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalized)
+        && !/@(?:example\.(?:com|org|net|test)|test|invalid|localhost)$/i.test(normalized);
+}
+
 export async function login(req, res) {
     try {
         const { email, password } = await readJsonBody(req);
@@ -75,7 +82,7 @@ export async function login(req, res) {
         if (typeof user.password === "string" && !user.password.startsWith("scrypt$")) {
             await db.collection("users").updateOne(
                 { _id: user._id },
-                { $set: { password: await hashPassword(password), passwordMigratedAt: new Date() } }
+                { $set: { password: await hashPassword(password, { minimumLength: 1 }), passwordMigratedAt: new Date() } }
             );
         }
         if (String(user.status).toLowerCase() !== "active") {
@@ -127,9 +134,13 @@ export async function login(req, res) {
 export async function signup(req, res) {
     try {
         const data = await readJsonBody(req);
-        if (!data.email || !data.password || !data.fullName) {
+        if (!data.email || !data.password || !data.fullName || !data.tenantSlug) {
             res.writeHead(400, { "Content-Type": "application/json" });
-            return res.end(JSON.stringify({ success: false, message: "Name, email and password are required" }));
+            return res.end(JSON.stringify({ success: false, message: "Name, email, password and institute workspace are required" }));
+        }
+        if (!isDeliverableEmail(data.email)) {
+            res.writeHead(400, { "Content-Type": "application/json" });
+            return res.end(JSON.stringify({ success: false, message: "Enter a valid, deliverable email address" }));
         }
         if (data.password.length < 8) {
             res.writeHead(400, { "Content-Type": "application/json" });
@@ -142,10 +153,18 @@ export async function signup(req, res) {
             res.writeHead(409, { "Content-Type": "application/json" });
             return res.end(JSON.stringify({ success: false, message: "Email is already registered" }));
         }
+        const tenant = await db.collection("tenants").findOne({
+            slug: String(data.tenantSlug).trim().toLowerCase(),
+            status: "active"
+        });
+        if (!tenant) {
+            res.writeHead(404, { "Content-Type": "application/json" });
+            return res.end(JSON.stringify({ success: false, message: "Active institute workspace not found" }));
+        }
 
         const names = String(data.fullName).trim().split(/\s+/);
         const count = await db.collection("users").countDocuments({ role: "student" });
-        const result = await db.collection("users").insertOne({
+        const user = {
             userId: `USR${Date.now().toString().slice(-6)}`,
             firstName: names[0] || "",
             lastName: names.slice(1).join(" "),
@@ -155,16 +174,28 @@ export async function signup(req, res) {
             password: await hashPassword(data.password),
             role: "student",
             referenceId: `STU${String(count + 1).padStart(3, "0")}`,
-            status: "Active",
+            status: "Pending",
             emailVerified: false,
+            tenantId: tenant._id,
             createdAt: new Date().toISOString(),
             updatedAt: new Date().toISOString()
+        };
+        const result = await db.collection("users").insertOne(user);
+        await db.collection("memberships").insertOne({
+            tenantId: tenant._id,
+            userId: result.insertedId,
+            role: "student",
+            status: "active",
+            isPrimary: true,
+            createdAt: new Date(),
+            updatedAt: new Date()
         });
+        await createOtpRecord(db, "emailVerifications", { ...user, _id: result.insertedId }, "email_verification");
 
         res.writeHead(201, { "Content-Type": "application/json" });
         res.end(JSON.stringify({
             success: true,
-            message: "Account created successfully",
+            message: "Account created. Verify your email before logging in.",
             insertedId: result.insertedId
         }));
     } catch (error) {
