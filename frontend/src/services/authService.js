@@ -66,6 +66,7 @@ export function setCurrentSession(token, user) {
     localStorage.setItem("token", token);
     localStorage.setItem("isLoggedIn", "true");
     localStorage.setItem("user", JSON.stringify(user));
+    window.dispatchEvent(new Event("auth:changed"));
 }
 
 /**
@@ -75,6 +76,7 @@ export function logout() {
     sessionStorage.removeItem("token");
     sessionStorage.removeItem("isLoggedIn");
     sessionStorage.removeItem("user");
+    window.dispatchEvent(new Event("auth:changed"));
 
     const localUser = localStorage.getItem("user");
     if (localUser) {

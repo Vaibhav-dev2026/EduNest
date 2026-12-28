@@ -62,18 +62,22 @@ Attach test results, migration count comparisons, backup verification, integrati
 
 Completed against the current local checkout:
 
-- Backend unit tests: 11 passed, including tenant isolation, payment-attempt ownership, and legacy password migration checks.
-- Local API smoke tests: 10 passed, including tenant selection/denial and student self-scoping for student and fee lists. These use the configured local MongoDB and do not establish production behavior.
+- Backend unit tests: 19 passed, including tenant isolation, learning-resource access, entitlement limits, socket room scoping, institute-owner route permissions, provider-unavailable responses, payment-attempt ownership, and legacy password migration checks.
+- Backend syntax checks: passed for the changed controller, routes, auth, and server modules.
+- Local API smoke tests: 14/14 passed, including authenticated classroom listing, subscription entitlements, profile media lookup, tenant selection/denial, and student self-scoping for student and fee lists. These use the configured local MongoDB and do not establish production behavior.
 - Frontend production build: passed with existing ESLint warnings.
+- Backend production dependency audit: 0 vulnerabilities after updating the MongoDB driver to the patched 7.x release.
+- Frontend dependency audit: safe fixes reduced the report from 58 to 41 findings, including one critical transitive finding in the legacy Create React App/Webpack development-server tree. The remaining suggested fix requires a breaking `react-scripts` resolution, so no forced upgrade was applied.
 - Browser spot checks at 375px: verification, login, signup, and institute-registration pages render without horizontal overflow; their form labels are associated with controls.
-- `git diff --check`: passed on the final staged change set.
+- `git diff --check`: passed.
 
 Not completed or not verifiable in this environment:
 
-- There are no frontend test/spec files in the repository; React Testing Library route tests are not present.
-- Full CRUD regression, cross-tenant two-institute tests, production/staging checks, and destructive-path review have not been completed.
+- There are no frontend test/spec files in the repository; React Testing Library route tests are not present. Full CRUD regression and two-institute cross-tenant tests remain outstanding.
 - Lighthouse scores were not measured because a Lighthouse executable is unavailable here.
-- Real Brevo delivery, Razorpay checkout/webhook/subscription lifecycle, LiveKit classroom, Cloudinary private media, and external AI-provider flows require credentials and end-to-end implementation/verification.
-- Production database recovery/configuration, deployment health, and production migration verification are not asserted by local tests.
+- Frontend dependency advisories remain a release risk and need a planned CRA/build-toolchain migration; the lockfile was not force-upgraded to a broken version.
+- Brevo delivery, Razorpay fee/subscription checkout and webhook lifecycle, LiveKit room/media behavior, Cloudinary uploads, and external AI-provider responses require provider credentials and staging verification. Local UI/API implementation is not proof of provider operation.
+- LiveKit attendance persistence and private document upload/download flows are not implemented.
+- Lighthouse, production database recovery, migrations, deployment health, and production cross-tenant checks are not asserted by local tests. Render production startup also requires `JWT_SECRET` to be set in the Render environment; never set it in source control.
 
-These results are a partial verification report, not release acceptance. Do not mark the SaaS implementation complete or production-ready until the blocked checks and missing integrations are implemented and verified.
+These results are a partial verification report, not release acceptance. Do not mark the SaaS implementation complete or production-ready until the blocked checks and provider/staging flows are verified.

@@ -15,13 +15,19 @@ import {
     updateTenantStatus
 } from "../controllers/tenantController.js";
 import { getNotifications, markNotificationRead } from "../controllers/notificationController.js";
-import { createFeeOrder, verifyFeePayment, razorpayWebhook } from "../controllers/paymentController.js";
+import { createFeeOrder, verifyFeePayment, cancelFeePayment, razorpayWebhook } from "../controllers/paymentController.js";
 import {
     listSubscriptionPlans,
     getTenantEntitlements,
     createSubscription,
+    cancelSubscription,
+    listLiveSessions,
+    createLiveSession,
     createLiveKitToken,
+    endLiveKitSession,
     createCloudinarySignature,
+    getCloudinaryProfile,
+    registerCloudinaryAsset,
     aiAssistant
 } from "../controllers/integrationController.js";
 import {
@@ -30,6 +36,9 @@ import {
     updateLearningResource,
     deleteLearningResource
 } from "../controllers/learningController.js";
+import { canAccessLearningResource } from "../utils/learningAccess.js";
+import { emitEvent } from "../services/socketService.js";
+import { checkCreateEntitlement } from "../utils/entitlements.js";
 import {
     home,
     getStudents,
@@ -75,6 +84,20 @@ import {
 } from "../controllers/apiController.js";
 
 function runTenantHandler(req, res, user, handler, ...args) {
+    if (["POST", "PUT", "PATCH", "DELETE"].includes(req.method)) {
+        const segments = req.url.split("?")[0].split("/").filter(Boolean);
+        const resource = segments[0] || "unknown";
+        res.once("finish", () => {
+            if (res.statusCode >= 200 && res.statusCode < 300) {
+                emitEvent("tenant:data_changed", {
+                    resource,
+                    action: req.method.toLowerCase(),
+                    resourceId: segments[1] || null,
+                    actorId: String(user._id)
+                }, { tenantId: user.tenantContext.tenantId });
+            }
+        });
+    }
     return runWithTenantContext(user.tenantContext, () => handler(req, res, ...args));
 }
 
@@ -156,6 +179,12 @@ export default async function apiRoutes(req, res) {
         return runTenantHandler(req, res, user, verifyFeePayment, user);
     }
 
+    if (url === "/payments/fees/cancel" && method === "POST") {
+        const user = await authenticateRequest(req, res, ["student"]);
+        if (!user) return;
+        return runTenantHandler(req, res, user, cancelFeePayment, user);
+    }
+
     if (url === "/subscriptions/plans" && method === "GET") {
         const user = await authenticateRequest(req, res);
         if (!user) return;
@@ -174,16 +203,53 @@ export default async function apiRoutes(req, res) {
         return runTenantHandler(req, res, user, createSubscription, user);
     }
 
+    if (url === "/subscriptions/cancel" && method === "POST") {
+        const user = await authenticateRequest(req, res, ["institute_owner", "admin"]);
+        if (!user) return;
+        return runTenantHandler(req, res, user, cancelSubscription, user);
+    }
+
     if (url === "/livekit/token" && method === "POST") {
         const user = await authenticateRequest(req, res, ["admin", "institute_owner", "teacher", "student"]);
         if (!user) return;
         return runTenantHandler(req, res, user, createLiveKitToken, user);
     }
 
+    if (url === "/livekit/sessions" && method === "GET") {
+        const user = await authenticateRequest(req, res, ["admin", "institute_owner", "teacher", "student"]);
+        if (!user) return;
+        return runTenantHandler(req, res, user, listLiveSessions, user);
+    }
+
+    if (url === "/livekit/sessions" && method === "POST") {
+        const user = await authenticateRequest(req, res, ["admin", "institute_owner", "teacher"]);
+        if (!user) return;
+        return runTenantHandler(req, res, user, createLiveSession, user);
+    }
+
+    if (url.startsWith("/livekit/sessions/") && method === "PATCH") {
+        const sessionId = url.split("/")[3];
+        const user = await authenticateRequest(req, res, ["admin", "institute_owner", "teacher"]);
+        if (!user) return;
+        return runTenantHandler(req, res, user, endLiveKitSession, user, sessionId);
+    }
+
     if (url === "/storage/cloudinary/signature" && method === "POST") {
         const user = await authenticateRequest(req, res);
         if (!user) return;
         return runTenantHandler(req, res, user, createCloudinarySignature, user);
+    }
+
+    if (url === "/storage/cloudinary/profile" && method === "GET") {
+        const user = await authenticateRequest(req, res);
+        if (!user) return;
+        return runTenantHandler(req, res, user, getCloudinaryProfile, user);
+    }
+
+    if (url === "/storage/cloudinary/asset" && method === "POST") {
+        const user = await authenticateRequest(req, res);
+        if (!user) return;
+        return runTenantHandler(req, res, user, registerCloudinaryAsset, user);
     }
 
     if (url === "/ai/chat" && method === "POST") {
@@ -206,6 +272,11 @@ export default async function apiRoutes(req, res) {
     if (url === "/students" && method === "POST") {
         const user = await authenticateRequest(req, res, ["admin"]);
         if (!user) return;
+        const entitlement = await checkCreateEntitlement(user, "students");
+        if (!entitlement.allowed) {
+            res.writeHead(403, { "Content-Type": "application/json" });
+            return res.end(JSON.stringify({ success: false, message: entitlement.message }));
+        }
         return runTenantHandler(req, res, user, addStudent);
     }
 
@@ -246,6 +317,11 @@ export default async function apiRoutes(req, res) {
     if (url === "/teachers" && method === "POST") {
         const user = await authenticateRequest(req, res, ["admin"]);
         if (!user) return;
+        const entitlement = await checkCreateEntitlement(user, "teachers");
+        if (!entitlement.allowed) {
+            res.writeHead(403, { "Content-Type": "application/json" });
+            return res.end(JSON.stringify({ success: false, message: entitlement.message }));
+        }
         return runTenantHandler(req, res, user, addTeacher);
     }
 
@@ -465,25 +541,23 @@ export default async function apiRoutes(req, res) {
     if (url.startsWith("/learning/")) {
         const resource = url.split("/")[2];
         const id = url.split("/")[3];
+        const user = await authenticateRequest(req, res);
+        if (!user) return;
+        if (!canAccessLearningResource(user, resource, method)) {
+            res.writeHead(403, { "Content-Type": "application/json" });
+            return res.end(JSON.stringify({ success: false, message: "Forbidden: learning resource access denied" }));
+        }
         if (method === "GET") {
-            const user = await authenticateRequest(req, res);
-            if (!user) return;
-            return runTenantHandler(req, res, user, listLearningResource, resource);
+            return runTenantHandler(req, res, user, listLearningResource, resource, id || null, user);
         }
         if (method === "POST") {
-            const user = await authenticateRequest(req, res, ["admin", "institute_owner", "teacher"]);
-            if (!user) return;
             return runTenantHandler(req, res, user, createLearningResource, resource, user);
         }
         if (method === "PUT" && id) {
-            const user = await authenticateRequest(req, res, ["admin", "institute_owner", "teacher"]);
-            if (!user) return;
-            return runTenantHandler(req, res, user, updateLearningResource, resource, id);
+            return runTenantHandler(req, res, user, updateLearningResource, resource, id, user);
         }
         if (method === "DELETE" && id) {
-            const user = await authenticateRequest(req, res, ["admin", "institute_owner", "teacher"]);
-            if (!user) return;
-            return runTenantHandler(req, res, user, deleteLearningResource, resource, id);
+            return runTenantHandler(req, res, user, deleteLearningResource, resource, id, user);
         }
     }
 

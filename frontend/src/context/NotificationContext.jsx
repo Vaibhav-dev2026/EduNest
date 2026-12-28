@@ -54,7 +54,8 @@ export function NotificationProvider({ children }) {
             "teacher:created",
             "teacher:updated",
             "attendance:created",
-            "profile:updated"
+            "profile:updated",
+            "tenant:data_changed"
         ], () => {
             fetchNotifications(true);
         });
@@ -75,10 +76,14 @@ export function NotificationProvider({ children }) {
         const handleAuthChanged = () => {
             fetchNotifications(false);
         };
+        const handleRealtimeState = event => {
+            if (event.detail?.state === "connected") fetchNotifications(true);
+        };
 
         document.addEventListener("visibilitychange", handleVisibilityChange);
         window.addEventListener("focus", handleVisibilityChange);
         window.addEventListener("auth:changed", handleAuthChanged);
+        window.addEventListener("edunest:realtime", handleRealtimeState);
 
         return () => {
             unsubscribe();
@@ -86,6 +91,7 @@ export function NotificationProvider({ children }) {
             document.removeEventListener("visibilitychange", handleVisibilityChange);
             window.removeEventListener("focus", handleVisibilityChange);
             window.removeEventListener("auth:changed", handleAuthChanged);
+            window.removeEventListener("edunest:realtime", handleRealtimeState);
         };
     }, [fetchNotifications]);
 

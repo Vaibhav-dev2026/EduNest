@@ -15,6 +15,7 @@ function TeacherSidebar({ isOpen, toggleSidebar }) {
         { path: "/teacher/attendance", label: "Attendance", icon: "bi-calendar-check-fill" },
         { path: "/teacher/materials", label: "Study Materials", icon: "bi-file-earmark-text-fill" },
         { path: "/teacher/notices", label: "Notices", icon: "bi-bell-fill" },
+        { path: "/classroom", label: "Live Classroom", icon: "bi-camera-video-fill" },
     ];
 
     const isActive = (path) => location.pathname.startsWith(path);

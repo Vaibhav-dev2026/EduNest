@@ -9,9 +9,11 @@ function RoleRoute({ allowedRoles }) {
         return <Navigate to="/login" replace />;
     }
 
-    if (allowedRoles && !allowedRoles.includes(user.role)) {
+    const roleAllowed = allowedRoles?.includes(user.role)
+        || (user.role === "institute_owner" && allowedRoles?.includes("admin"));
+    if (allowedRoles && !roleAllowed) {
         // Redirect unauthorized users to their respective dashboard
-        if (user.role === "admin") return <Navigate to="/dashboard" replace />;
+        if (user.role === "admin" || user.role === "institute_owner") return <Navigate to="/dashboard" replace />;
         if (user.role === "teacher") return <Navigate to="/teacher/dashboard" replace />;
         if (user.role === "student") return <Navigate to="/student/dashboard" replace />;
         return <Navigate to="/login" replace />;

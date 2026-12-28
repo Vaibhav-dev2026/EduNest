@@ -39,12 +39,20 @@ const indexDefinitions = {
     notices: [{ key: { tenantId: 1, noticeDate: -1 } }],
     notifications: [{ key: { tenantId: 1, recipientId: 1, createdAt: -1 } }],
     paymentAttempts: [{ key: { tenantId: 1, providerOrderId: 1 }, options: { unique: true, sparse: true } }],
+    feePaymentLocks: [{ key: { tenantId: 1, feeId: 1 }, options: { unique: true } }],
     webhookDeliveries: [{ key: { provider: 1, eventId: 1 }, options: { unique: true } }],
-    emailOutbox: [{ key: { status: 1, nextAttemptAt: 1 } }, { key: { eventKey: 1 }, options: { unique: true } }],
+    emailOutbox: [{ key: { status: 1, nextAttemptAt: 1 } }, { key: { eventKey: 1 }, options: { unique: true, sparse: true } }],
     emailVerifications: [{ key: { userId: 1 }, options: { unique: true } }],
     passwordResets: [{ key: { userId: 1 }, options: { unique: true } }],
     classSchedules: [{ key: { tenantId: 1, startAt: 1 } }],
     liveSessions: [{ key: { tenantId: 1, status: 1, startAt: -1 } }],
+    subscriptions: [
+        { key: { tenantId: 1, status: 1 } },
+        { key: { providerSubscriptionId: 1 }, options: { unique: true, sparse: true } }
+    ],
+    mediaAssets: [{ key: { tenantId: 1, ownerUserId: 1, purpose: 1 }, options: { unique: true } }],
+    refunds: [{ key: { providerRefundId: 1 }, options: { unique: true, sparse: true } }],
+    supportKnowledgeBase: [{ key: { tenantId: 1, roles: 1 } }],
     assignments: [{ key: { tenantId: 1, dueAt: 1 } }],
     results: [{ key: { tenantId: 1, studentId: 1 } }],
     admissions: [{ key: { tenantId: 1, status: 1, createdAt: -1 } }]

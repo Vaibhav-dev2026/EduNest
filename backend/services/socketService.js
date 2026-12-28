@@ -1,148 +1,131 @@
 import { Server } from "socket.io";
-import { verifyToken } from "../utils/token.js";
-import { getDB } from "../config/database.js";
 import { ObjectId } from "mongodb";
+import { getRawDB } from "../config/database.js";
+import { getTenantContext } from "../config/tenantContext.js";
+import { resolveTenantContext } from "../utils/tenant.js";
+import { verifyToken } from "../utils/auth.js";
 
 let io = null;
 
-/**
- * Initializes Socket.IO on the existing HTTP server instance.
- */
-export function initSocket(server) {
-    const allowedOrigins = [
-        "http://localhost:3000",
-        "http://localhost:3001",
-        "https://edunest-xi.vercel.app",
-    ].filter(Boolean);
+function configuredOrigins() {
+    return (process.env.CORS_ORIGINS || "http://localhost:3000,https://edunest-xi.vercel.app")
+        .split(",")
+        .map(origin => origin.trim())
+        .filter(Boolean);
+}
 
+function room(tenantId, kind, value) {
+    return `tenant:${tenantId}:${kind}:${String(value)}`;
+}
+
+export function selectEventRoom(tenantId, options = {}) {
+    if (options.userId) return room(tenantId, "user", options.userId);
+    if (options.role) return room(tenantId, "role", String(options.role).toLowerCase());
+    if (options.batchId) return room(tenantId, "batch", options.batchId);
+    if (options.courseId) return room(tenantId, "course", options.courseId);
+    if (options.refId) return room(tenantId, options.refType === "teacher" ? "teacher" : "student", options.refId);
+    return `tenant:${String(tenantId)}`;
+}
+
+export function initSocket(server) {
     io = new Server(server, {
         cors: {
-            origin: function (origin, callback) {
-                if (!origin) return callback(null, true);
-                if (allowedOrigins.includes(origin)) return callback(null, true);
-                return callback(null, true); // Allow configured / dev origins
-            },
+            origin: configuredOrigins(),
             methods: ["GET", "POST"],
-            credentials: true,
+            credentials: true
         },
         transports: ["websocket", "polling"],
         pingTimeout: 30000,
-        pingInterval: 25000,
+        pingInterval: 25000
     });
 
-    // Authentication middleware for Socket.IO connections
     io.use(async (socket, next) => {
         try {
-            const token =
-                socket.handshake.auth?.token ||
-                socket.handshake.headers?.authorization?.replace(/^Bearer\s+/i, "") ||
-                socket.handshake.query?.token;
-
-            if (!token) {
-                // Allow unauthenticated connection but with guest status
-                socket.user = null;
-                return next();
+            const token = socket.handshake.auth?.token
+                || socket.handshake.headers?.authorization?.replace(/^Bearer\s+/i, "");
+            const payload = verifyToken(token);
+            if (!payload || payload.isLegacy || !payload.id || !payload.tenantId
+                || !ObjectId.isValid(payload.id)) {
+                return next(new Error("Unauthorized"));
             }
 
-            const cleanToken = String(token).replace(/^Bearer\s+/i, "").replace(/^"(.*)"$/, "$1").trim();
-            const payload = verifyToken(cleanToken);
+            const db = getRawDB();
+            const user = await db.collection("users").findOne({
+                _id: new ObjectId(payload.id),
+                status: "Active"
+            });
+            if (!user) return next(new Error("Unauthorized"));
 
-            if (!payload) {
-                // Token invalid
-                socket.user = null;
-                return next();
+            const tenantContext = await resolveTenantContext(user, {
+                headers: { "x-tenant-id": payload.tenantId }
+            });
+            if (!tenantContext?.tenantId) return next(new Error("Unauthorized"));
+
+            const role = String(tenantContext.role || "").toLowerCase();
+            const data = {
+                id: String(user._id),
+                role,
+                tenantId: String(tenantContext.tenantId),
+                referenceId: String(user.referenceId || "")
+            };
+            const identityQuery = user.referenceId
+                ? { tenantId: tenantContext.tenantId, $or: [{ studentId: user.referenceId }, { teacherId: user.referenceId }] }
+                : { tenantId: tenantContext.tenantId, email: String(user.email || "").toLowerCase() };
+
+            if (role === "student") {
+                const student = await db.collection("students").findOne({
+                    tenantId: tenantContext.tenantId,
+                    $or: [
+                        ...(user.referenceId ? [{ studentId: user.referenceId }] : []),
+                        ...(user.email ? [{ email: String(user.email).toLowerCase() }] : [])
+                    ]
+                });
+                data.studentId = student?.studentId || user.referenceId || "";
+                data.batchId = student?.batchId ? String(student.batchId) : "";
+                data.courseId = student?.courseId ? String(student.courseId) : "";
+            } else if (role === "teacher") {
+                const teacher = await db.collection("teachers").findOne(identityQuery);
+                data.teacherId = teacher?.teacherId || user.referenceId || "";
+                data.batchId = teacher?.batchId ? String(teacher.batchId) : "";
+                data.courseId = teacher?.courseId ? String(teacher.courseId) : "";
             }
-
-            const db = getDB();
-            let query = null;
-            if (payload.id && ObjectId.isValid(payload.id)) {
-                query = { _id: new ObjectId(payload.id) };
-            } else if (payload.email) {
-                query = { email: String(payload.email).toLowerCase() };
-            }
-
-            if (query && db) {
-                const user = await db.collection("users").findOne(query);
-                if (user) {
-                    socket.user = {
-                        _id: user._id.toString(),
-                        userId: user.userId || "",
-                        role: (user.role || "").toLowerCase(),
-                        email: user.email || "",
-                        referenceId: user.referenceId || "",
-                    };
-                }
-            }
-
+            socket.data.user = data;
             return next();
-        } catch (err) {
-            console.error("Socket auth error:", err.message);
-            return next();
+        } catch (error) {
+            console.error("Socket authentication failed:", error.message);
+            return next(new Error("Unauthorized"));
         }
     });
 
-    io.on("connection", (socket) => {
-        const user = socket.user;
-
-        if (user) {
-            const userRole = user.role;
-            // Join role-based room
-            socket.join(`role:${userRole}`);
-
-            // Join personal user room
-            socket.join(`user:${user._id}`);
-            if (user.referenceId) {
-                socket.join(`ref:${user.referenceId}`);
-            }
-
-            // General broadcast room for all authenticated users
-            socket.join("authenticated");
-        }
-
-        socket.on("disconnect", () => {
-            // Clean up
-        });
+    io.on("connection", socket => {
+        const user = socket.data.user;
+        socket.join(`tenant:${user.tenantId}`);
+        socket.join(room(user.tenantId, "user", user.id));
+        socket.join(room(user.tenantId, "role", user.role));
+        if (user.batchId) socket.join(room(user.tenantId, "batch", user.batchId));
+        if (user.courseId) socket.join(room(user.tenantId, "course", user.courseId));
+        if (user.studentId) socket.join(room(user.tenantId, "student", user.studentId));
+        if (user.teacherId) socket.join(room(user.tenantId, "teacher", user.teacherId));
     });
 
     return io;
 }
 
-/**
- * Returns the current Socket.IO server instance.
- */
 export function getIO() {
     return io;
 }
 
-/**
- * Emits an event safely to relevant rooms or all authenticated clients.
- *
- * @param {string} event - Name of the event, e.g. "student:created"
- * @param {object} data - Minimal synchronization metadata
- * @param {object} options - Target options: { role, userId, refId, courseId, batchId }
- */
 export function emitEvent(event, data = {}, options = {}) {
-    if (!io) return;
+    if (!io) return false;
+    const context = getTenantContext();
+    const tenantId = options.tenantId || context?.tenantId;
+    if (!tenantId) return false;
 
-    try {
-        const payload = {
-            event,
-            ...data,
-            timestamp: Date.now(),
-        };
-
-        if (options.role) {
-            // e.g. "admin", "teacher", "student"
-            io.to(`role:${options.role}`).emit(event, payload);
-        } else if (options.userId) {
-            io.to(`user:${options.userId}`).emit(event, payload);
-        } else if (options.refId) {
-            io.to(`ref:${options.refId}`).emit(event, payload);
-        } else {
-            // Broadcast to all authenticated clients and connected sockets
-            io.emit(event, payload);
-        }
-    } catch (err) {
-        console.error(`Failed to emit real-time event ${event}:`, err.message);
-    }
+    io.to(selectEventRoom(tenantId, options)).emit(event, {
+        ...data,
+        event,
+        tenantId: String(tenantId),
+        timestamp: Date.now()
+    });
+    return true;
 }

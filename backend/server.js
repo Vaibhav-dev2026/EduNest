@@ -4,11 +4,12 @@ import dotenv from "dotenv";
 import { connectDB } from "./config/database.js";
 import apiRoutes from "./routes/apiRoutes.js";
 import { processEmailOutbox } from "./services/emailService.js";
+import { initSocket } from "./services/socketService.js";
 
 dotenv.config();
 
 const PORT = process.env.PORT || 5000;
-const allowedOrigins = (process.env.CORS_ORIGINS || "*")
+const allowedOrigins = (process.env.CORS_ORIGINS || "http://localhost:3000,https://edunest-xi.vercel.app")
     .split(",")
     .map(origin => origin.trim())
     .filter(Boolean);
@@ -24,11 +25,11 @@ const server = http.createServer(async (req, res) => {
     res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
     res.setHeader("Permissions-Policy", "camera=(self), microphone=(self), geolocation=()");
     const origin = req.headers.origin;
-    if (allowedOrigins.includes("*") || (origin && allowedOrigins.includes(origin))) {
-        res.setHeader("Access-Control-Allow-Origin", origin || "*");
+    if (origin && allowedOrigins.includes(origin)) {
+        res.setHeader("Access-Control-Allow-Origin", origin);
         res.setHeader("Vary", "Origin");
     }
-    res.setHeader("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS");
+    res.setHeader("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS");
     res.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Tenant-ID");
 
     if (req.method === "OPTIONS") {
@@ -59,6 +60,8 @@ const server = http.createServer(async (req, res) => {
     await apiRoutes(req, res);
 
 });
+
+initSocket(server);
 
 setInterval(() => {
     processEmailOutbox().catch(error => {

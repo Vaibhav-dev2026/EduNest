@@ -1,4 +1,5 @@
 import AppRoutes from "./routes/AppRoutes";
+import HelpAssistant from "./components/common/HelpAssistant";
 
 import "./styles/main.css";
 import "./styles/variables.css";
@@ -11,7 +12,10 @@ function App() {
 
     return (
 
-        <AppRoutes />
+        <>
+            <AppRoutes />
+            <HelpAssistant />
+        </>
 
     );
 

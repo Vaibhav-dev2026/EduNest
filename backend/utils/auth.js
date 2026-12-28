@@ -7,7 +7,7 @@ const JWT_SECRET = process.env.JWT_SECRET
     || (process.env.NODE_ENV === "production" ? null : "edunest-development-only-secret");
 
 if (process.env.NODE_ENV === "production" && !JWT_SECRET) {
-    throw new Error("JWT_SECRET must be configured in production");
+    throw new Error("Set JWT_SECRET in the production environment before starting the backend");
 }
 
 function base64UrlEncode(str) {
@@ -24,6 +24,13 @@ function base64UrlDecode(str) {
         str += "=";
     }
     return Buffer.from(str, "base64").toString("utf8");
+}
+
+export function isRoleAllowed(role, allowedRoles) {
+    const effectiveRole = String(role || "").toLowerCase();
+    const allowed = allowedRoles.map(value => String(value).toLowerCase());
+    return allowed.includes(effectiveRole)
+        || (effectiveRole === "institute_owner" && allowed.includes("admin"));
 }
 
 /**
@@ -173,8 +180,7 @@ export async function authenticateRequest(req, res, allowedRoles = null) {
             const effectiveRole = tenantContext.isPlatformAdmin
                 ? "platform_super_admin"
                 : String(tenantContext.role || "").toLowerCase();
-            const allowed = allowedRoles.map(role => String(role).toLowerCase());
-            if (!allowed.includes(effectiveRole)) {
+            if (!isRoleAllowed(effectiveRole, allowedRoles)) {
                 res.writeHead(403, { "Content-Type": "application/json" });
                 res.end(JSON.stringify({
                     success: false,

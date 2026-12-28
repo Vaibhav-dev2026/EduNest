@@ -4,6 +4,7 @@ import PageHeader from "../../components/common/PageHeader";
 import Loader from "../../components/common/Loader";
 import { getCurrentUser } from "../../services/authService";
 import { getStudents } from "../../services/studentService";
+import ProfilePhotoUpload from "../../components/common/ProfilePhotoUpload";
 
 function StudentProfile() {
     const user = getCurrentUser() || {};
@@ -43,6 +44,9 @@ function StudentProfile() {
             {!loading && !error && (
                 <div className="card shadow-sm border-0 mt-4">
                     <div className="card-body p-4">
+                        <div className="mb-4">
+                            <ProfilePhotoUpload fallbackUrl={studentProfile?.photo} />
+                        </div>
                         <h5 className="mb-3 border-bottom pb-2">Student Information</h5>
                         <div className="row">
                             <div className="col-md-6 mb-3">

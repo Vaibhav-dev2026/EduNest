@@ -15,6 +15,7 @@ function StudentSidebar({ isOpen, toggleSidebar }) {
         { path: "/student/my-fees", label: "My Fees", icon: "bi-currency-rupee" },
         { path: "/student/materials", label: "Study Materials", icon: "bi-file-earmark-text-fill" },
         { path: "/student/notices", label: "Notices", icon: "bi-bell-fill" },
+        { path: "/classroom", label: "Live Classroom", icon: "bi-camera-video-fill" },
     ];
 
     const isActive = (path) => location.pathname.startsWith(path);

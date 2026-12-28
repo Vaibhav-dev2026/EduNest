@@ -68,6 +68,18 @@ try {
     ].filter(Boolean).map(String));
     await request("health", "/", {}, 200);
     await request("missing bearer token", "/students", {}, 401);
+    await request("authenticated live class list", "/livekit/sessions", {
+        headers: { Authorization: `Bearer ${adminAuth.token}` }
+    }, 200, body => body?.success === true && Array.isArray(body.sessions));
+    await request("student live class list", "/livekit/sessions", {
+        headers: { Authorization: `Bearer ${studentAuth.token}` }
+    }, 200, body => body?.success === true && Array.isArray(body.sessions));
+    await request("tenant subscription entitlements", "/subscriptions/entitlements", {
+        headers: { Authorization: `Bearer ${adminAuth.token}` }
+    }, 200, body => body?.success === true && ["enabled", "restricted"].includes(body.access));
+    await request("tenant profile media lookup", "/storage/cloudinary/profile", {
+        headers: { Authorization: `Bearer ${adminAuth.token}` }
+    }, 200, body => body?.success === true && (body.secureUrl === null || typeof body.secureUrl === "string"));
     await request("tenant context", "/tenant", {
         headers: { Authorization: `Bearer ${adminAuth.token}` }
     }, 200);

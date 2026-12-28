@@ -4,6 +4,7 @@ import PageHeader from "../../components/common/PageHeader";
 import Loader from "../../components/common/Loader";
 import { getCurrentUser } from "../../services/authService";
 import { getTeacherProfile, updateTeacher } from "../../services/teacherService";
+import ProfilePhotoUpload from "../../components/common/ProfilePhotoUpload";
 
 // Helper: display value or "Not Available"
 function NA(value) {
@@ -145,22 +146,7 @@ function TeacherProfile() {
                         <div className="d-flex justify-content-between align-items-center border-bottom pb-3 mb-4">
                             <div className="d-flex align-items-center gap-3">
                                 {/* Avatar / Photo */}
-                                {profile.photo ? (
-                                    <img
-                                        src={profile.photo}
-                                        alt="Teacher Photo"
-                                        className="rounded-circle object-fit-cover border"
-                                        style={{ width: 56, height: 56 }}
-                                        onError={e => { e.target.style.display = "none"; }}
-                                    />
-                                ) : (
-                                    <div
-                                        className="rounded-circle bg-primary text-white d-flex align-items-center justify-content-center fw-bold fs-4"
-                                        style={{ width: 56, height: 56, flexShrink: 0 }}
-                                    >
-                                        {(profile.firstName || user.firstName || "T")[0].toUpperCase()}
-                                    </div>
-                                )}
+                                <ProfilePhotoUpload fallbackUrl={profile.photo} />
                                 <div>
                                     <h5 className="mb-0 fw-bold">
                                         {profile.firstName || ""} {profile.lastName || ""}

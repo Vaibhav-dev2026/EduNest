@@ -76,10 +76,15 @@ function escapeHtml(value) {
 
 function createEmailHtml(template, params) {
     const title = template === "otp" ? "Verify your EduNest account" : "EduNest notification";
-    const message = template === "otp"
-        ? `Your one-time code is <strong>${escapeHtml(params.otp)}</strong>. It expires in 10 minutes.`
-        : escapeHtml(params.message || "You have a new update from EduNest.");
-    return `<main style="font-family:Arial,sans-serif;max-width:560px;margin:32px auto;padding:24px;color:#17233a"><h1>${title}</h1><p>Hello ${escapeHtml(params.name || "there")},</p><p>${message}</p><p style="color:#667085">If you did not request this, you can ignore this email.</p></main>`;
+    let message;
+    if (template === "otp") {
+        message = `Your one-time code is <strong>${escapeHtml(params.otp)}</strong>. It expires in 10 minutes.`;
+    } else if (template === "payment_receipt") {
+        message = `<p>We verified your fee payment.</p><dl><dt>Receipt</dt><dd>${escapeHtml(params.receiptNo)}</dd><dt>Payment reference</dt><dd>${escapeHtml(params.paymentId)}</dd><dt>Amount</dt><dd>${escapeHtml(params.currency)} ${escapeHtml(params.amount)}</dd></dl>`;
+    } else {
+        message = escapeHtml(params.message || "You have a new update from EduNest.");
+    }
+    return `<main style="font-family:Arial,sans-serif;max-width:560px;margin:32px auto;padding:24px;color:#17233a"><h1>${title}</h1><p>Hello ${escapeHtml(params.name || "there")},</p>${message}<p style="color:#667085">If you did not request this, you can ignore this email.</p></main>`;
 }
 
 export async function processEmailOutbox(limit = 10) {

@@ -14,6 +14,8 @@ function Sidebar({ isOpen, toggleSidebar }) {
         { path: "/fees", label: "Fees Collection", icon: "bi-currency-rupee" },
         { path: "/materials", label: "Study Materials", icon: "bi-file-earmark-text-fill" },
         { path: "/notices", label: "Notice Board", icon: "bi-bell-fill" },
+        { path: "/classroom", label: "Live Classroom", icon: "bi-camera-video-fill" },
+        { path: "/billing", label: "Subscription & Billing", icon: "bi-credit-card-2-front-fill" },
     ];
 
     const isActive = (path) => {

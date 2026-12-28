@@ -37,6 +37,8 @@ import UploadMaterial from "../pages/StudyMaterials/UploadMaterial";
 import NoticeList from "../pages/Notices/NoticeList";
 import AddNotice from "../pages/Notices/AddNotice";
 import EditNotice from "../pages/Notices/EditNotice";
+import SubscriptionSettings from "../pages/Billing/SubscriptionSettings";
+import LiveClassroom from "../pages/Classroom/LiveClassroom";
 
 /* =========================== TEACHER =========================== */
 import TeacherDashboard from "../pages/TeacherPanel/TeacherDashboard";
@@ -69,6 +71,7 @@ function AppRoutes() {
                 {/* ADMIN ROUTES */}
                 <Route element={<RoleRoute allowedRoles={["admin"]} />}>
                     <Route path="/dashboard" element={<Dashboard />} />
+                    <Route path="/billing" element={<SubscriptionSettings />} />
                     
                     <Route path="/students" element={<StudentList />} />
                     <Route path="/students/add" element={<AddStudent />} />
@@ -124,6 +127,10 @@ function AppRoutes() {
                     <Route path="my-fees" element={<MyFees />} />
                     <Route path="materials" element={<StudentMaterials />} />
                     <Route path="notices" element={<StudentNotices />} />
+                </Route>
+
+                <Route element={<RoleRoute allowedRoles={["admin", "institute_owner", "teacher", "student"]} />}>
+                    <Route path="/classroom" element={<LiveClassroom />} />
                 </Route>
 
                 {/* 404 */}

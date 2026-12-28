@@ -7,11 +7,21 @@ let socket = null;
  * Returns or creates the singleton Socket.IO connection.
  */
 export function getSocket() {
-    if (socket) return socket;
-
     const token = getToken();
+    if (!token) {
+        disconnectSocket();
+        return null;
+    }
 
-    // Determine the socket server URL
+    if (socket) {
+        if (socket.auth?.token !== token) {
+            socket.auth = { token };
+            if (socket.connected) socket.disconnect();
+            socket.connect();
+        }
+        return socket;
+    }
+
     const socketUrl = BASE_URL.replace(/\/api\/?$/, "");
 
     socket = io(socketUrl, {
@@ -25,15 +35,22 @@ export function getSocket() {
     });
 
     socket.on("connect", () => {
-        // Re-authenticate if token changed
-        const currentToken = getToken();
-        if (currentToken && socket.auth?.token !== currentToken) {
-            socket.auth = { token: currentToken };
-        }
+        window.dispatchEvent(new CustomEvent("edunest:realtime", {
+            detail: { state: "connected" }
+        }));
     });
 
-    socket.on("connect_error", (err) => {
-        // Connection error
+    socket.on("disconnect", () => {
+        window.dispatchEvent(new CustomEvent("edunest:realtime", {
+            detail: { state: "disconnected" }
+        }));
+    });
+
+    socket.on("connect_error", error => {
+        console.warn("Realtime connection failed:", error.message);
+        window.dispatchEvent(new CustomEvent("edunest:realtime", {
+            detail: { state: "error" }
+        }));
     });
 
     return socket;
@@ -48,8 +65,6 @@ export function getSocket() {
  * @returns {function} unsubscribe - Call to clean up listener
  */
 export function subscribeToEvent(event, callback) {
-    const s = getSocket();
-
     const handler = (data) => {
         try {
             callback(data);
@@ -58,10 +73,20 @@ export function subscribeToEvent(event, callback) {
         }
     };
 
-    s.on(event, handler);
+    let activeSocket = null;
+    const attach = () => {
+        const nextSocket = getSocket();
+        if (!nextSocket || nextSocket === activeSocket) return;
+        if (activeSocket) activeSocket.off(event, handler);
+        activeSocket = nextSocket;
+        activeSocket.on(event, handler);
+    };
+    attach();
+    window.addEventListener("auth:changed", attach);
 
     return () => {
-        s.off(event, handler);
+        window.removeEventListener("auth:changed", attach);
+        if (activeSocket) activeSocket.off(event, handler);
     };
 }
 
@@ -85,6 +110,10 @@ export function subscribeToEvents(events, callback) {
  */
 export function reconnectSocket() {
     const token = getToken();
+    if (!token) {
+        disconnectSocket();
+        return null;
+    }
     if (socket) {
         socket.auth = { token };
         if (socket.connected) {
@@ -104,4 +133,8 @@ export function disconnectSocket() {
         socket.disconnect();
         socket = null;
     }
+}
+
+if (typeof window !== "undefined") {
+    window.addEventListener("auth:changed", reconnectSocket);
 }
