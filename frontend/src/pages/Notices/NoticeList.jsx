@@ -134,7 +134,7 @@ function NoticeList() {
                                         </td>
                                         <td>
                                             <small className="text-muted">
-                                                {notice.publishDate || "—"}
+                                                {notice.publishDate || notice.dateFormatted || notice.date || "—"}
                                             </small>
                                         </td>
                                         <td>

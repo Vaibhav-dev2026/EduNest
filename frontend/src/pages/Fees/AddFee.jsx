@@ -90,12 +90,15 @@ function AddFee() {
 
             if (selectedStudent) {
                 const sName = `${selectedStudent.firstName || ""} ${selectedStudent.lastName || ""}`.trim() || selectedStudent.studentName;
-                const sCourse = selectedStudent.courseId || selectedStudent.courseName || selectedStudent.course || "";
-                const sBatch = selectedStudent.batchId || selectedStudent.batchName || selectedStudent.batch || "";
+                // Use enriched names from backend (courseName/batchName are already resolved)
+                const sCourse = selectedStudent.courseName || selectedStudent.course || "";
+                const sBatch = selectedStudent.batchName || selectedStudent.batch || "";
 
                 // Find matching course fee
-                const matchingCourse = coursesList.find(c => (c.courseName || c.name || c.courseId) === sCourse || c._id === sCourse);
-                const defaultFee = matchingCourse ? (matchingCourse.fees || matchingCourse.totalFee || "") : "";
+                const matchingCourse = coursesList.find(c =>
+                    (c.courseName || c.name) === sCourse || c._id === sCourse
+                );
+                const defaultFee = matchingCourse ? (matchingCourse.fees || matchingCourse.fee || matchingCourse.totalFee || "") : "";
 
                 updatedFee.student = sName;
                 updatedFee.studentName = sName;

@@ -10,10 +10,16 @@ import { addMaterial } from "../../services/materialService";
 import { getTeachers } from "../../services/teacherService";
 import { getCourses } from "../../services/courseService";
 import { getBatches } from "../../services/batchService";
+import { getCurrentUser } from "../../services/authService";
 
 function UploadMaterial() {
 
     const navigate = useNavigate();
+
+    // The currently logged-in user (Admin or Teacher). Used to auto-assign
+    // the teacher on upload when a Teacher is uploading their own material.
+    const currentUser = getCurrentUser() || {};
+    const isTeacherRole = currentUser.role === "teacher";
 
     const [teachers, setTeachers] = useState([]);
     const [courses, setCourses] = useState([]);
@@ -25,7 +31,8 @@ function UploadMaterial() {
         subject: "",
         course: "",
         batch: "",
-        teacher: "",
+        // Teacher is auto-filled below (via effect) when the logged-in user is a Teacher.
+        teacher: isTeacherRole ? (currentUser.referenceId || "") : "",
         materialType: "PDF",
         file: null,
         description: ""
@@ -55,6 +62,15 @@ function UploadMaterial() {
             setTeachers(teacherData || []);
             setCourses(courseData || []);
             setBatches(batchData || []);
+
+            // If a Teacher is logged in, always keep their own teacherId locked in,
+            // even if dropdown data loads after initial state was set.
+            if (isTeacherRole && currentUser.referenceId) {
+                setMaterial((previous) => ({
+                    ...previous,
+                    teacher: currentUser.referenceId
+                }));
+            }
         }
 
         catch (error) {
@@ -68,6 +84,11 @@ function UploadMaterial() {
     const handleChange = (event) => {
 
         const { name, value, files } = event.target;
+
+        // Teacher field cannot be changed manually when logged in as a Teacher.
+        if (name === "teacher" && isTeacherRole) {
+            return;
+        }
 
         setMaterial((previous) => ({
 
@@ -101,7 +122,9 @@ function UploadMaterial() {
 
         }
 
-        if (material.teacher === "") {
+        // Teacher is only manually required for Admin uploads — a logged-in
+        // Teacher already has it auto-assigned.
+        if (!isTeacherRole && material.teacher === "") {
 
             validationErrors.teacher = "Please Select Teacher";
 
@@ -133,32 +156,21 @@ function UploadMaterial() {
 
         try {
 
-            const selectedTeacher = teachers.find(t => t.teacherId === material.teacher || t._id === material.teacher);
-            const teacherName = selectedTeacher ? `${selectedTeacher.firstName} ${selectedTeacher.lastName}` : (material.teacher || "Admin");
-
-            const selectedCourse = courses.find(c => c._id === material.course || c.courseName === material.course);
-            const courseName = selectedCourse ? (selectedCourse.courseName || selectedCourse.name) : material.course;
-
-            const selectedBatch = batches.find(b => b._id === material.batch || b.batchName === material.batch);
-            const batchName = selectedBatch ? (selectedBatch.batchName || selectedBatch.name) : material.batch;
-
+            // Only raw IDs are sent to the backend. The backend is the single
+            // source of truth for resolving readable names (teacher, course,
+            // batch) and for building `uploadedBy` — this keeps the saved
+            // data consistent no matter who uploads or how names change later.
             const payload = {
 
                 title: material.title,
-                subject: material.subject || courseName || "General",
-                course: courseName,
-                batch: batchName,
-                teacher: teacherName,
-                teacherId: material.teacher,
-                teacherName: teacherName,
+                subject: material.subject,
+                courseId: material.course,
+                batchId: material.batch,
+                teacherId: isTeacherRole ? currentUser.referenceId : material.teacher,
                 materialType: material.materialType,
-                type: material.materialType,
                 fileName: material.file ? material.file.name : "",
                 fileUrl: material.file ? material.file.name : "",
-                description: material.description,
-                uploadDate: new Date().toLocaleDateString("en-IN"),
-                uploadedBy: teacherName,
-                status: "Active"
+                description: material.description
 
             };
 
@@ -189,6 +201,11 @@ function UploadMaterial() {
         }
 
     }
+
+    // Read-only display name for the auto-assigned teacher (Teacher role only)
+    const loggedInTeacherName = currentUser.fullName
+        || `${currentUser.firstName || ""} ${currentUser.lastName || ""}`.trim()
+        || "You";
 
     return (
 
@@ -319,20 +336,10 @@ function UploadMaterial() {
                                     </option>
 
                                     {courses.map((c) => (
-                                        <option key={c._id || c.courseId} value={c.courseName || c.name || c.courseId}>
+                                        <option key={c._id} value={c._id}>
                                             {c.courseName || c.name || c.courseId}
                                         </option>
                                     ))}
-
-                                    <option value="React JS">React JS</option>
-
-                                    <option value="MERN Stack">MERN Stack</option>
-
-                                    <option value="PHP & MySQL">PHP & MySQL</option>
-
-                                    <option value="Java Programming">Java Programming</option>
-
-                                    <option value="Python Programming">Python Programming</option>
 
                                 </select>
 
@@ -367,16 +374,10 @@ function UploadMaterial() {
                                     </option>
 
                                     {batches.map((b) => (
-                                        <option key={b._id || b.batchId} value={b.batchName || b.name || b.batchId}>
+                                        <option key={b._id} value={b._id}>
                                             {b.batchName || b.name || b.batchId}
                                         </option>
                                     ))}
-
-                                    <option value="Morning">Morning</option>
-
-                                    <option value="Evening">Evening</option>
-
-                                    <option value="Weekend">Weekend</option>
 
                                 </select>
 
@@ -392,45 +393,70 @@ function UploadMaterial() {
 
                                 </label>
 
-                                <select
+                                {
 
-                                    className="form-select"
+                                    isTeacherRole ? (
 
-                                    name="teacher"
+                                        // Auto-assigned & locked — the logged-in Teacher uploads under their own name.
+                                        <Input
 
-                                    value={material.teacher}
+                                            type="text"
 
-                                    onChange={handleChange}
+                                            name="teacherDisplay"
 
-                                >
+                                            value={loggedInTeacherName}
 
-                                    <option value="">
+                                            onChange={() => {}}
 
-                                        Select Teacher
+                                            disabled
 
-                                    </option>
+                                        />
 
-                                    {
+                                    ) : (
 
-                                        teachers.map((teacher) => (
+                                        <select
 
-                                            <option
+                                            className="form-select"
 
-                                                key={teacher._id}
+                                            name="teacher"
 
-                                                value={teacher.teacherId}
+                                            value={material.teacher}
 
-                                            >
+                                            onChange={handleChange}
 
-                                                {teacher.firstName} {teacher.lastName}
+                                        >
+
+                                            <option value="">
+
+                                                Select Teacher
 
                                             </option>
 
-                                        ))
+                                            {
 
-                                    }
+                                                teachers.map((teacher) => (
 
-                                </select>
+                                                    <option
+
+                                                        key={teacher._id}
+
+                                                        value={teacher.teacherId}
+
+                                                    >
+
+                                                        {teacher.firstName} {teacher.lastName}
+
+                                                    </option>
+
+                                                ))
+
+                                            }
+
+                                        </select>
+
+                                    )
+
+                                }
 
                                 {
 
@@ -499,6 +525,8 @@ function UploadMaterial() {
                                     onChange={handleChange}
 
                                 />
+
+                                {errors.file && <small className="text-danger">{errors.file}</small>}
 
                             </div>
 

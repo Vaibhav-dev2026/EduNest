@@ -96,7 +96,9 @@ function StudentDashboard() {
                                     {user.firstName ? user.firstName[0].toUpperCase() : "S"}
                                 </div>
                                 <h5 className="fw-bold mb-1 text-capitalize">{dashboardData.profile ? `${dashboardData.profile.firstName} ${dashboardData.profile.lastName}` : fullName}</h5>
-                                <p className="text-muted small mb-2">{dashboardData.profile?.courseId || "Course Not Assigned"} | {dashboardData.profile?.batchId || "Batch Not Assigned"}</p>
+                                <p className="text-muted small mb-2">
+                                    {dashboardData.profile?.courseName || dashboardData.profile?.course || "Course N/A"} | {dashboardData.profile?.batchName || dashboardData.profile?.batch || "Batch N/A"}
+                                </p>
                                 <span className={`badge ${dashboardData.profile?.status === 'Active' || user.status === 'Active' ? 'bg-success' : 'bg-warning'}`}>
                                     {dashboardData.profile?.status || user.status || "Active"}
                                 </span>
@@ -134,7 +136,7 @@ function StudentDashboard() {
                             {dashboardData.latestNotice ? (
                                 <div>
                                     <h5 className="fw-bold text-primary mb-1 text-truncate">{dashboardData.latestNotice.title}</h5>
-                                    <p className="small text-muted mb-2">{dashboardData.latestNotice.date || "Recent"}</p>
+                                    <p className="small text-muted mb-2">{dashboardData.latestNotice.dateFormatted || dashboardData.latestNotice.date || "Recent"}</p>
                                     <p className="mb-0 text-truncate">{dashboardData.latestNotice.description}</p>
                                 </div>
                             ) : (
@@ -153,7 +155,7 @@ function StudentDashboard() {
                             {dashboardData.latestMaterial ? (
                                 <div>
                                     <h5 className="fw-bold text-warning mb-1 text-truncate">{dashboardData.latestMaterial.title}</h5>
-                                    <p className="small text-muted mb-2">{dashboardData.latestMaterial.subject} • {dashboardData.latestMaterial.uploadDate || dashboardData.latestMaterial.date || "Recent"}</p>
+                                    <p className="small text-muted mb-2">{dashboardData.latestMaterial.subject} • {dashboardData.latestMaterial.uploadDateFormatted || dashboardData.latestMaterial.uploadDate || "Recent"}</p>
                                     <p className="mb-0 text-truncate">{dashboardData.latestMaterial.description}</p>
                                 </div>
                             ) : (

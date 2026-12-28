@@ -9,16 +9,10 @@ import Loader from "../../components/common/Loader";
 import EmptyState from "../../components/common/EmptyState";
 
 import { getMaterials, deleteMaterial } from "../../services/materialService";
-import { getTeachers } from "../../services/teacherService";
-import { getCourses } from "../../services/courseService";
-import { getBatches } from "../../services/batchService";
 
 function MaterialList() {
     const [search, setSearch] = useState("");
     const [materials, setMaterials] = useState([]);
-    const [teachersMap, setTeachersMap] = useState({});
-    const [coursesMap, setCoursesMap] = useState({});
-    const [batchesMap, setBatchesMap] = useState({});
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(null);
     const [success, setSuccess] = useState(null);
@@ -27,42 +21,15 @@ function MaterialList() {
         loadData();
     }, []);
 
+    // The backend now returns fully-resolved, readable fields for every
+    // material (uploadedBy, courseName, batchName, uploadDateFormatted),
+    // so the frontend no longer needs to fetch teachers/courses/batches
+    // separately or build its own ID → name lookup maps.
     async function loadData() {
         setLoading(true);
         setError(null);
         try {
-            const [materialsData, teacherData, courseData, batchData] = await Promise.all([
-                getMaterials().catch(() => []),
-                getTeachers().catch(() => []),
-                getCourses().catch(() => []),
-                getBatches().catch(() => [])
-            ]);
-
-            // Build ID to Name lookup maps
-            const tMap = {};
-            (teacherData || []).forEach(t => {
-                const fullName = `${t.firstName || ""} ${t.lastName || ""}`.trim() || t.fullName;
-                if (t.teacherId) tMap[t.teacherId] = fullName;
-                if (t._id) tMap[t._id] = fullName;
-            });
-
-            const cMap = {};
-            (courseData || []).forEach(c => {
-                const name = c.courseName || c.name;
-                if (c.courseId) cMap[c.courseId] = name;
-                if (c._id) cMap[c._id] = name;
-            });
-
-            const bMap = {};
-            (batchData || []).forEach(b => {
-                const name = b.batchName || b.name;
-                if (b.batchId) bMap[b.batchId] = name;
-                if (b._id) bMap[b._id] = name;
-            });
-
-            setTeachersMap(tMap);
-            setCoursesMap(cMap);
-            setBatchesMap(bMap);
+            const materialsData = await getMaterials();
             setMaterials(materialsData || []);
         } catch (err) {
             console.log(err);
@@ -89,23 +56,11 @@ function MaterialList() {
         }
     }
 
-    const resolveTeacherName = (item) => {
-        return item.uploadedBy || item.teacherName || teachersMap[item.teacher] || teachersMap[item.teacherId] || item.teacher || "Admin";
-    };
-
-    const resolveCourseName = (item) => {
-        return coursesMap[item.course] || coursesMap[item.courseId] || item.course || "General";
-    };
-
-    const resolveBatchName = (item) => {
-        return batchesMap[item.batch] || batchesMap[item.batchId] || item.batch || "All Batches";
-    };
-
     const filteredMaterials = materials.filter((item) => {
         const titleStr = String(item.title || "");
-        const courseStr = String(resolveCourseName(item));
-        const batchStr = String(resolveBatchName(item));
-        const teacherStr = String(resolveTeacherName(item));
+        const courseStr = String(item.courseName || "");
+        const batchStr = String(item.batchName || "");
+        const teacherStr = String(item.uploadedBy || "");
         const subjectStr = String(item.subject || "");
         const searchLower = search.toLowerCase();
         return titleStr.toLowerCase().includes(searchLower) ||
@@ -182,10 +137,7 @@ function MaterialList() {
                             </thead>
                             <tbody>
                                 {filteredMaterials.map((item, index) => {
-                                    const teacherName = resolveTeacherName(item);
-                                    const courseName = resolveCourseName(item);
-                                    const batchName = resolveBatchName(item);
-                                    const matType = item.materialType || item.type || "PDF";
+                                    const matType = item.materialType || "Not Available";
                                     return (
                                         <tr key={item._id || index}>
                                             <td className="fw-semibold text-muted">{index + 1}</td>
@@ -193,14 +145,14 @@ function MaterialList() {
                                                 <i className="bi bi-file-earmark-text text-primary me-2"></i>
                                                 {item.title || "Untitled"}
                                             </td>
-                                            <td>{item.subject || "—"}</td>
-                                            <td>{courseName}</td>
+                                            <td>{item.subject || "Not Available"}</td>
+                                            <td>{item.courseName || "Not Available"}</td>
                                             <td>
                                                 <span className="badge badge-soft-info">
-                                                    {batchName}
+                                                    {item.batchName || "Not Available"}
                                                 </span>
                                             </td>
-                                            <td className="fw-medium text-dark">{teacherName}</td>
+                                            <td className="fw-medium text-dark">{item.uploadedBy || "Not Available"}</td>
                                             <td>
                                                 <span className={`badge ${matType === "PDF" ? "badge-soft-danger" : matType === "ZIP" ? "badge-soft-warning" : "badge-soft-primary"}`}>
                                                     {matType}
@@ -208,17 +160,17 @@ function MaterialList() {
                                             </td>
                                             <td>
                                                 <small className="text-muted">
-                                                    {item.uploadDate || item.date || "—"}
+                                                    {item.uploadDateFormatted || "Not Available"}
                                                 </small>
                                             </td>
                                             <td style={{ maxWidth: "200px" }} className="text-truncate" title={item.description || ""}>
-                                                {item.description || "—"}
+                                                {item.description || "Not Available"}
                                             </td>
                                             <td className="text-end">
                                                 <div className="d-inline-flex gap-1">
-                                                    {item.fileUrl || item.link || item.fileName ? (
+                                                    {item.fileUrl ? (
                                                         <a
-                                                            href={item.fileUrl || item.link || "#"}
+                                                            href={item.fileUrl}
                                                             target="_blank"
                                                             rel="noreferrer"
                                                             className="btn btn-sm btn-outline-success"

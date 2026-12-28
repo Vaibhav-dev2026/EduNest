@@ -233,7 +233,7 @@ function FeeList() {
                                                 {getStatusBadge(fee)}
                                             </td>
                                             <td>
-                                                <small className="text-muted">{fee.paymentDate || "—"}</small>
+                                                <small className="text-muted">{fee.paymentDateFormatted || fee.paymentDate || "—"}</small>
                                             </td>
                                             <td className="text-end">
                                                 <div className="d-inline-flex gap-1">

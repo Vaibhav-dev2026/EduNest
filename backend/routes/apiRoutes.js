@@ -1,4 +1,35 @@
-import { login, signup } from "../controllers/authController.js";
+import {
+    login,
+    signup,
+    requestEmailVerification,
+    verifyEmail,
+    requestPasswordReset,
+    resetPassword
+} from "../controllers/authController.js";
+import { authenticateRequest } from "../utils/auth.js";
+import { runWithTenantContext } from "../config/tenantContext.js";
+import {
+    registerInstitute,
+    listTenants,
+    getCurrentTenant,
+    updateTenantStatus
+} from "../controllers/tenantController.js";
+import { getNotifications, markNotificationRead } from "../controllers/notificationController.js";
+import { createFeeOrder, verifyFeePayment, razorpayWebhook } from "../controllers/paymentController.js";
+import {
+    listSubscriptionPlans,
+    getTenantEntitlements,
+    createSubscription,
+    createLiveKitToken,
+    createCloudinarySignature,
+    aiAssistant
+} from "../controllers/integrationController.js";
+import {
+    listLearningResource,
+    createLearningResource,
+    updateLearningResource,
+    deleteLearningResource
+} from "../controllers/learningController.js";
 import {
     home,
     getStudents,
@@ -43,91 +74,197 @@ import {
     deleteNotice
 } from "../controllers/apiController.js";
 
+function runTenantHandler(req, res, user, handler, ...args) {
+    return runWithTenantContext(user.tenantContext, () => handler(req, res, ...args));
+}
+
 export default async function apiRoutes(req, res) {
-
     const url = req.url.split("?")[0];
-
     const method = req.method;
 
+    // ── PUBLIC UNPROTECTED ROUTES ──────────────────────────────────────────
     if (url === "/" && method === "GET") {
-
         return home(req, res);
-
     }
-
     if (url === "/login" && method === "POST") {
         return login(req, res);
     }
-
     if (url === "/signup" && method === "POST") {
         return signup(req, res);
     }
+    if (url === "/institutes/register" && method === "POST") {
+        return registerInstitute(req, res);
+    }
+    if (url === "/auth/email/request-otp" && method === "POST") {
+        return requestEmailVerification(req, res);
+    }
+    if (url === "/auth/email/verify" && method === "POST") {
+        return verifyEmail(req, res);
+    }
+    if (url === "/auth/password/request-reset" && method === "POST") {
+        return requestPasswordReset(req, res);
+    }
+    if (url === "/auth/password/reset" && method === "POST") {
+        return resetPassword(req, res);
+    }
+    if (url === "/payments/razorpay/webhook" && method === "POST") {
+        return razorpayWebhook(req, res);
+    }
 
+    // ── TENANT AND PLATFORM ROUTES ───────────────────────────────────────
+    if (url === "/tenant" && method === "GET") {
+        const user = await authenticateRequest(req, res);
+        if (!user) return;
+        return runTenantHandler(req, res, user, getCurrentTenant, user);
+    }
+
+    if (url === "/platform/tenants" && method === "GET") {
+        const user = await authenticateRequest(req, res, ["platform_super_admin"]);
+        if (!user) return;
+        return listTenants(req, res);
+    }
+
+    if (url.startsWith("/platform/tenants/") && method === "PATCH") {
+        const tenantId = url.split("/")[3];
+        const user = await authenticateRequest(req, res, ["platform_super_admin"]);
+        if (!user) return;
+        return updateTenantStatus(req, res, tenantId);
+    }
+
+    if (url === "/notifications" && method === "GET") {
+        const user = await authenticateRequest(req, res);
+        if (!user) return;
+        return runTenantHandler(req, res, user, getNotifications, user);
+    }
+
+    if (url.startsWith("/notifications/") && method === "PATCH") {
+        const notificationId = url.split("/")[2];
+        const user = await authenticateRequest(req, res);
+        if (!user) return;
+        return runTenantHandler(req, res, user, markNotificationRead, user, notificationId);
+    }
+
+    if (url === "/payments/fees/order" && method === "POST") {
+        const user = await authenticateRequest(req, res, ["student"]);
+        if (!user) return;
+        return runTenantHandler(req, res, user, createFeeOrder, user);
+    }
+
+    if (url === "/payments/fees/verify" && method === "POST") {
+        const user = await authenticateRequest(req, res, ["student"]);
+        if (!user) return;
+        return runTenantHandler(req, res, user, verifyFeePayment, user);
+    }
+
+    if (url === "/subscriptions/plans" && method === "GET") {
+        const user = await authenticateRequest(req, res);
+        if (!user) return;
+        return listSubscriptionPlans(req, res);
+    }
+
+    if (url === "/subscriptions/entitlements" && method === "GET") {
+        const user = await authenticateRequest(req, res);
+        if (!user) return;
+        return runTenantHandler(req, res, user, getTenantEntitlements, user);
+    }
+
+    if (url === "/subscriptions/create" && method === "POST") {
+        const user = await authenticateRequest(req, res, ["institute_owner", "admin"]);
+        if (!user) return;
+        return runTenantHandler(req, res, user, createSubscription, user);
+    }
+
+    if (url === "/livekit/token" && method === "POST") {
+        const user = await authenticateRequest(req, res, ["admin", "institute_owner", "teacher", "student"]);
+        if (!user) return;
+        return runTenantHandler(req, res, user, createLiveKitToken, user);
+    }
+
+    if (url === "/storage/cloudinary/signature" && method === "POST") {
+        const user = await authenticateRequest(req, res);
+        if (!user) return;
+        return runTenantHandler(req, res, user, createCloudinarySignature, user);
+    }
+
+    if (url === "/ai/chat" && method === "POST") {
+        const user = await authenticateRequest(req, res);
+        if (!user) return;
+        return runTenantHandler(req, res, user, aiAssistant, user);
+    }
+
+    // ── PROTECTED API ROUTES ───────────────────────────────────────────────
+
+    // =======================
+    // STUDENT ROUTES
+    // =======================
     if (url === "/students" && method === "GET") {
-
-        return getStudents(req, res);
-
+        const user = await authenticateRequest(req, res, ["admin", "teacher", "student"]);
+        if (!user) return;
+        return runTenantHandler(req, res, user, getStudents);
     }
 
     if (url === "/students" && method === "POST") {
-
-        return addStudent(req, res);
-
+        const user = await authenticateRequest(req, res, ["admin"]);
+        if (!user) return;
+        return runTenantHandler(req, res, user, addStudent);
     }
 
     if (url.startsWith("/students/")) {
-
         const id = url.split("/")[2];
-
         if (method === "GET") {
-
-            return getStudentById(req, res, id);
-
+            const user = await authenticateRequest(req, res, ["admin", "teacher", "student"]);
+            if (!user) return;
+            return runTenantHandler(req, res, user, getStudentById, id);
         }
-
         if (method === "PUT") {
-
-            return updateStudent(req, res, id);
-
+            const user = await authenticateRequest(req, res, ["admin", "student"]);
+            if (!user) return;
+            return runTenantHandler(req, res, user, updateStudent, id);
         }
-
         if (method === "DELETE") {
-
-            return deleteStudent(req, res, id);
-
+            const user = await authenticateRequest(req, res, ["admin"]);
+            if (!user) return;
+            return runTenantHandler(req, res, user, deleteStudent, id);
         }
-
     }
 
     // =======================
     // TEACHER ROUTES
     // =======================
+    if (url.startsWith("/teachers/profile") && method === "GET") {
+        const user = await authenticateRequest(req, res, ["teacher", "admin"]);
+        if (!user) return;
+        return runTenantHandler(req, res, user, getTeacherProfile);
+    }
+
     if (url === "/teachers" && method === "GET") {
-        return getTeachers(req, res);
+        const user = await authenticateRequest(req, res, ["admin", "teacher"]);
+        if (!user) return;
+        return runTenantHandler(req, res, user, getTeachers);
     }
 
     if (url === "/teachers" && method === "POST") {
-        return addTeacher(req, res);
-    }
-
-    // /teachers/profile?referenceId=TCH001&email=... — MUST be before /teachers/:id
-    if (url.startsWith("/teachers/profile") && method === "GET") {
-        return getTeacherProfile(req, res);
+        const user = await authenticateRequest(req, res, ["admin"]);
+        if (!user) return;
+        return runTenantHandler(req, res, user, addTeacher);
     }
 
     if (url.startsWith("/teachers/")) {
         const id = url.split("/")[2];
-
         if (method === "GET") {
-            return getTeacherById(req, res, id);
+            const user = await authenticateRequest(req, res, ["admin", "teacher"]);
+            if (!user) return;
+            return runTenantHandler(req, res, user, getTeacherById, id);
         }
-
         if (method === "PUT") {
-            return updateTeacher(req, res, id);
+            const user = await authenticateRequest(req, res, ["admin", "teacher"]);
+            if (!user) return;
+            return runTenantHandler(req, res, user, updateTeacher, id);
         }
-
         if (method === "DELETE") {
-            return deleteTeacher(req, res, id);
+            const user = await authenticateRequest(req, res, ["admin"]);
+            if (!user) return;
+            return runTenantHandler(req, res, user, deleteTeacher, id);
         }
     }
 
@@ -135,26 +272,33 @@ export default async function apiRoutes(req, res) {
     // COURSE ROUTES
     // =======================
     if (url === "/courses" && method === "GET") {
-        return getCourses(req, res);
+        const user = await authenticateRequest(req, res, ["admin", "teacher", "student"]);
+        if (!user) return;
+        return runTenantHandler(req, res, user, getCourses);
     }
 
     if (url === "/courses" && method === "POST") {
-        return addCourse(req, res);
+        const user = await authenticateRequest(req, res, ["admin"]);
+        if (!user) return;
+        return runTenantHandler(req, res, user, addCourse);
     }
 
     if (url.startsWith("/courses/")) {
         const id = url.split("/")[2];
-
         if (method === "GET") {
-            return getCourseById(req, res, id);
+            const user = await authenticateRequest(req, res, ["admin", "teacher", "student"]);
+            if (!user) return;
+            return runTenantHandler(req, res, user, getCourseById, id);
         }
-
         if (method === "PUT") {
-            return updateCourse(req, res, id);
+            const user = await authenticateRequest(req, res, ["admin"]);
+            if (!user) return;
+            return runTenantHandler(req, res, user, updateCourse, id);
         }
-
         if (method === "DELETE") {
-            return deleteCourse(req, res, id);
+            const user = await authenticateRequest(req, res, ["admin"]);
+            if (!user) return;
+            return runTenantHandler(req, res, user, deleteCourse, id);
         }
     }
 
@@ -162,88 +306,190 @@ export default async function apiRoutes(req, res) {
     // BATCH ROUTES
     // =======================
     if (url === "/batches" && method === "GET") {
-        return getBatches(req, res);
+        const user = await authenticateRequest(req, res, ["admin", "teacher", "student"]);
+        if (!user) return;
+        return runTenantHandler(req, res, user, getBatches);
     }
 
     if (url === "/batches" && method === "POST") {
-        return addBatch(req, res);
+        const user = await authenticateRequest(req, res, ["admin"]);
+        if (!user) return;
+        return runTenantHandler(req, res, user, addBatch);
     }
 
     if (url.startsWith("/batches/")) {
         const id = url.split("/")[2];
-
         if (method === "GET") {
-            return getBatchById(req, res, id);
+            const user = await authenticateRequest(req, res, ["admin", "teacher", "student"]);
+            if (!user) return;
+            return runTenantHandler(req, res, user, getBatchById, id);
         }
-
         if (method === "PUT") {
-            return updateBatch(req, res, id);
+            const user = await authenticateRequest(req, res, ["admin"]);
+            if (!user) return;
+            return runTenantHandler(req, res, user, updateBatch, id);
         }
-
         if (method === "DELETE") {
-            return deleteBatch(req, res, id);
+            const user = await authenticateRequest(req, res, ["admin"]);
+            if (!user) return;
+            return runTenantHandler(req, res, user, deleteBatch, id);
         }
     }
 
     // =======================
     // ATTENDANCE ROUTES
     // =======================
-    if (url === "/attendance" && method === "GET") return getAttendance(req, res);
-    if (url === "/attendance" && method === "POST") return addAttendance(req, res);
+    if (url === "/attendance" && method === "GET") {
+        const user = await authenticateRequest(req, res, ["admin", "teacher", "student"]);
+        if (!user) return;
+        return runTenantHandler(req, res, user, getAttendance);
+    }
+    if (url === "/attendance" && method === "POST") {
+        const user = await authenticateRequest(req, res, ["admin", "teacher"]);
+        if (!user) return;
+        return runTenantHandler(req, res, user, addAttendance);
+    }
     if (url.startsWith("/attendance/")) {
         const id = url.split("/")[2];
-        if (method === "GET") return getAttendanceById(req, res, id);
-        if (method === "PUT") return updateAttendance(req, res, id);
-        if (method === "DELETE") return deleteAttendance(req, res, id);
+        if (method === "GET") {
+            const user = await authenticateRequest(req, res, ["admin", "teacher", "student"]);
+            if (!user) return;
+            return runTenantHandler(req, res, user, getAttendanceById, id);
+        }
+        if (method === "PUT") {
+            const user = await authenticateRequest(req, res, ["admin", "teacher"]);
+            if (!user) return;
+            return runTenantHandler(req, res, user, updateAttendance, id);
+        }
+        if (method === "DELETE") {
+            const user = await authenticateRequest(req, res, ["admin", "teacher"]);
+            if (!user) return;
+            return runTenantHandler(req, res, user, deleteAttendance, id);
+        }
     }
 
     // =======================
     // FEES ROUTES
     // =======================
-    if (url === "/fees" && method === "GET") return getFees(req, res);
-    if (url === "/fees" && method === "POST") return addFee(req, res);
+    if (url === "/fees" && method === "GET") {
+        const user = await authenticateRequest(req, res, ["admin", "teacher", "student"]);
+        if (!user) return;
+        return runTenantHandler(req, res, user, getFees);
+    }
+    if (url === "/fees" && method === "POST") {
+        const user = await authenticateRequest(req, res, ["admin"]);
+        if (!user) return;
+        return runTenantHandler(req, res, user, addFee);
+    }
     if (url.startsWith("/fees/")) {
         const id = url.split("/")[2];
-        if (method === "GET") return getFeeById(req, res, id);
-        if (method === "PUT") return updateFee(req, res, id);
-        if (method === "DELETE") return deleteFee(req, res, id);
+        if (method === "GET") {
+            const user = await authenticateRequest(req, res, ["admin", "teacher", "student"]);
+            if (!user) return;
+            return runTenantHandler(req, res, user, getFeeById, id);
+        }
+        if (method === "PUT") {
+            const user = await authenticateRequest(req, res, ["admin"]);
+            if (!user) return;
+            return runTenantHandler(req, res, user, updateFee, id);
+        }
+        if (method === "DELETE") {
+            const user = await authenticateRequest(req, res, ["admin"]);
+            if (!user) return;
+            return runTenantHandler(req, res, user, deleteFee, id);
+        }
     }
 
     // =======================
     // MATERIALS ROUTES
     // =======================
-    if (url === "/materials" && method === "GET") return getMaterials(req, res);
-    if (url === "/materials" && method === "POST") return addMaterial(req, res);
+    if (url === "/materials" && method === "GET") {
+        const user = await authenticateRequest(req, res, ["admin", "teacher", "student"]);
+        if (!user) return;
+        return runTenantHandler(req, res, user, getMaterials);
+    }
+    if (url === "/materials" && method === "POST") {
+        const user = await authenticateRequest(req, res, ["admin", "teacher"]);
+        if (!user) return;
+        return runTenantHandler(req, res, user, addMaterial);
+    }
     if (url.startsWith("/materials/")) {
         const id = url.split("/")[2];
-        if (method === "GET") return getMaterialById(req, res, id);
-        if (method === "DELETE") return deleteMaterial(req, res, id);
+        if (method === "GET") {
+            const user = await authenticateRequest(req, res, ["admin", "teacher", "student"]);
+            if (!user) return;
+            return runTenantHandler(req, res, user, getMaterialById, id);
+        }
+        if (method === "DELETE") {
+            const user = await authenticateRequest(req, res, ["admin", "teacher"]);
+            if (!user) return;
+            return runTenantHandler(req, res, user, deleteMaterial, id);
+        }
     }
 
     // =======================
     // NOTICES ROUTES
     // =======================
-    if (url === "/notices" && method === "GET") return getNotices(req, res);
-    if (url === "/notices" && method === "POST") return addNotice(req, res);
+    if (url === "/notices" && method === "GET") {
+        const user = await authenticateRequest(req, res, ["admin", "teacher", "student"]);
+        if (!user) return;
+        return runTenantHandler(req, res, user, getNotices);
+    }
+    if (url === "/notices" && method === "POST") {
+        const user = await authenticateRequest(req, res, ["admin", "teacher"]);
+        if (!user) return;
+        return runTenantHandler(req, res, user, addNotice);
+    }
     if (url.startsWith("/notices/")) {
         const id = url.split("/")[2];
-        if (method === "GET") return getNoticeById(req, res, id);
-        if (method === "PUT") return updateNotice(req, res, id);
-        if (method === "DELETE") return deleteNotice(req, res, id);
+        if (method === "GET") {
+            const user = await authenticateRequest(req, res, ["admin", "teacher", "student"]);
+            if (!user) return;
+            return runTenantHandler(req, res, user, getNoticeById, id);
+        }
+        if (method === "PUT") {
+            const user = await authenticateRequest(req, res, ["admin", "teacher"]);
+            if (!user) return;
+            return runTenantHandler(req, res, user, updateNotice, id);
+        }
+        if (method === "DELETE") {
+            const user = await authenticateRequest(req, res, ["admin", "teacher"]);
+            if (!user) return;
+            return runTenantHandler(req, res, user, deleteNotice, id);
+        }
     }
 
-    res.writeHead(404, {
+    // =======================
+    // LEARNING MODULES
+    // =======================
+    if (url.startsWith("/learning/")) {
+        const resource = url.split("/")[2];
+        const id = url.split("/")[3];
+        if (method === "GET") {
+            const user = await authenticateRequest(req, res);
+            if (!user) return;
+            return runTenantHandler(req, res, user, listLearningResource, resource);
+        }
+        if (method === "POST") {
+            const user = await authenticateRequest(req, res, ["admin", "institute_owner", "teacher"]);
+            if (!user) return;
+            return runTenantHandler(req, res, user, createLearningResource, resource, user);
+        }
+        if (method === "PUT" && id) {
+            const user = await authenticateRequest(req, res, ["admin", "institute_owner", "teacher"]);
+            if (!user) return;
+            return runTenantHandler(req, res, user, updateLearningResource, resource, id);
+        }
+        if (method === "DELETE" && id) {
+            const user = await authenticateRequest(req, res, ["admin", "institute_owner", "teacher"]);
+            if (!user) return;
+            return runTenantHandler(req, res, user, deleteLearningResource, resource, id);
+        }
+    }
 
-        "Content-Type": "application/json"
-
-    });
-
+    res.writeHead(404, { "Content-Type": "application/json" });
     res.end(JSON.stringify({
-
         success: false,
-
         message: "Route Not Found"
-
     }));
-
 }

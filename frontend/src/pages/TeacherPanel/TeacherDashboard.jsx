@@ -127,7 +127,7 @@ function TeacherDashboard() {
                             {latestNotice ? (
                                 <div>
                                     <h5 className="fw-bold text-primary mb-1 text-truncate">{latestNotice.title}</h5>
-                                    <p className="small text-muted mb-1">{latestNotice.date || "Recent"}</p>
+                                    <p className="small text-muted mb-1">{latestNotice.dateFormatted || latestNotice.date || "Recent"}</p>
                                     <p className="mb-0 text-truncate">{latestNotice.description}</p>
                                 </div>
                             ) : (
@@ -147,7 +147,7 @@ function TeacherDashboard() {
                                 <div>
                                     <h5 className="fw-bold text-warning mb-1 text-truncate">{latestMaterial.title}</h5>
                                     <p className="small text-muted mb-1">
-                                        {latestMaterial.subject} &bull; {latestMaterial.uploadDate || latestMaterial.date || "Recent"}
+                                        {latestMaterial.subject} &bull; {latestMaterial.uploadDateFormatted || latestMaterial.uploadDate || "Recent"}
                                     </p>
                                     <p className="mb-0 text-truncate">{latestMaterial.description}</p>
                                 </div>

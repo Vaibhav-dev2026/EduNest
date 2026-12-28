@@ -1,8 +1,8 @@
 import { Navigate, Outlet } from "react-router-dom";
-import { getCurrentUser } from "../services/authService";
+import { getToken, getCurrentUser } from "../services/authService";
 
 function RoleRoute({ allowedRoles }) {
-    const token = localStorage.getItem("token");
+    const token = getToken();
     const user = getCurrentUser();
 
     if (!token || !user) {
@@ -11,7 +11,7 @@ function RoleRoute({ allowedRoles }) {
 
     if (allowedRoles && !allowedRoles.includes(user.role)) {
         // Redirect unauthorized users to their respective dashboard
-        if (user.role === "admin") return <Navigate to="/admin/dashboard" replace />;
+        if (user.role === "admin") return <Navigate to="/dashboard" replace />;
         if (user.role === "teacher") return <Navigate to="/teacher/dashboard" replace />;
         if (user.role === "student") return <Navigate to="/student/dashboard" replace />;
         return <Navigate to="/login" replace />;

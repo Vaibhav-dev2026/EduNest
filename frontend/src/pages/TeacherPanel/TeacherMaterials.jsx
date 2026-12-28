@@ -15,7 +15,7 @@ const EMPTY_FORM = { title: "", subject: "", courseId: "", courseName: "", batch
 function TeacherMaterials() {
     const user = getCurrentUser() || {};
     const teacherName = `${user.firstName || ""} ${user.lastName || ""}`.trim() || user.fullName || user.name || user.email || "Teacher";
-    const teacherId = user.teacherId || user._id || "";
+    const teacherId = user.referenceId || user.teacherId || user._id || "";
 
     const [materials, setMaterials] = useState([]);
     const [courses, setCourses] = useState([]);
@@ -122,8 +122,9 @@ function TeacherMaterials() {
         return val.includes(search.toLowerCase());
     });
 
-    const formatDate = (dateStr) => {
-        if (!dateStr) return "—";
+    const formatDate = (dateStr, formattedFallback) => {
+        if (formattedFallback && formattedFallback !== "Not Available") return formattedFallback;
+        if (!dateStr) return "Not Available";
         const dateObj = new Date(dateStr);
         if (isNaN(dateObj.getTime())) return dateStr;
         return dateObj.toLocaleDateString("en-GB"); // DD/MM/YYYY
@@ -242,13 +243,13 @@ function TeacherMaterials() {
                                 {filtered.map((item, idx) => (
                                     <tr key={item._id || idx}>
                                         <td>{idx + 1}</td>
-                                        <td className="fw-semibold">{item.title}</td>
-                                        <td>{item.subject}</td>
-                                        <td>{item.courseName || item.course || "—"}</td>
-                                        <td>{item.batchName || item.batch || "—"}</td>
-                                        <td>{item.materialType || "—"}</td>
-                                        <td>{item.teacherName || item.teacher || item.uploadedBy || "—"}</td>
-                                        <td>{formatDate(item.uploadDate || item.date)}</td>
+                                        <td className="fw-semibold">{item.title || "Not Available"}</td>
+                                        <td>{item.subject || "Not Available"}</td>
+                                        <td>{item.courseName || item.course || "Not Available"}</td>
+                                        <td>{item.batchName || item.batch || "Not Available"}</td>
+                                        <td>{item.materialType || "Not Available"}</td>
+                                        <td>{item.uploadedBy || item.teacherName || item.teacher || "Not Available"}</td>
+                                        <td>{formatDate(item.uploadDate || item.date, item.uploadDateFormatted)}</td>
                                         <td>
                                             {item.fileUrl || item.link ? (
                                                 <a href={item.fileUrl || item.link} target="_blank" rel="noreferrer" className="btn btn-sm btn-outline-primary">
@@ -273,6 +274,7 @@ function TeacherMaterials() {
                         </Table>
                     )}
                 </div>
+
             </div>
         </TeacherLayout>
     );

@@ -25,11 +25,49 @@ export async function getStudents(req, res) {
             .find({})
             .toArray();
 
+        const cache = {};
+        const enriched = [];
+        for (const student of students) {
+            const out = { ...student };
+
+            // Course Name
+            let courseName = (out.courseName || out.course || "").trim();
+            if (!courseName && out.courseId) {
+                const key = `course_${out.courseId}`;
+                if (!(key in cache)) cache[key] = await resolveReference(db, "courses", out.courseId, "courseCode");
+                const c = cache[key];
+                if (c) courseName = c.courseName || c.name;
+            }
+            out.courseName = courseName || "Not Available";
+            out.course = out.courseName;
+
+            // Batch Name
+            let batchName = (out.batchName || out.batch || "").trim();
+            if (!batchName && out.batchId) {
+                const key = `batch_${out.batchId}`;
+                if (!(key in cache)) cache[key] = await resolveReference(db, "batches", out.batchId, "batchCode");
+                const b = cache[key];
+                if (b) batchName = b.batchName || b.name;
+            }
+            out.batchName = batchName || "Not Available";
+            out.batch = out.batchName;
+
+            out.joiningDate = formatDateDDMMYYYY(out.joiningDate || out.createdAt);
+            out.dobFormatted = formatDateDDMMYYYY(out.dob);
+
+            // Format generic missing fields
+            out.mobile = (out.mobile || "").trim() || "Not Available";
+            out.gender = (out.gender || "").trim() || "Not Available";
+            out.status = (out.status || "").trim() || "Not Available";
+
+            enriched.push(out);
+        }
+
         res.writeHead(200, {
             "Content-Type": "application/json"
         });
 
-        res.end(JSON.stringify(students));
+        res.end(JSON.stringify(enriched));
 
     }
 
@@ -295,8 +333,29 @@ export async function getTeachers(req, res) {
     try {
         const db = getDB();
         const teachers = await db.collection("teachers").find({}).toArray();
+
+        const enriched = teachers.map(t => {
+            const out = { ...t };
+            out.joiningDateFormatted = formatDateDDMMYYYY(out.joiningDate || out.createdAt);
+            out.dobFormatted = formatDateDDMMYYYY(out.dob);
+
+            out.mobile = (out.mobile || "").trim() || "Not Available";
+            out.gender = (out.gender || "").trim() || "Not Available";
+            out.qualification = (out.qualification || "").trim() || "Not Available";
+            out.specialization = (out.specialization || "").trim() || "Not Available";
+            out.status = (out.status || "").trim() || "Not Available";
+            out.experience = (out.experience || "").trim() || "Not Available";
+
+            // To prevent fallback to "—" in frontend if it only checks truthiness
+            if (out.experience === "Not Available") {
+                out.experience = "0"; // so it says "0 Years" instead of "— Years"
+            }
+
+            return out;
+        });
+
         res.writeHead(200, { "Content-Type": "application/json" });
-        res.end(JSON.stringify(teachers));
+        res.end(JSON.stringify(enriched));
     } catch (error) {
         res.writeHead(500, { "Content-Type": "application/json" });
         res.end(JSON.stringify({ success: false, message: error.message }));
@@ -462,8 +521,20 @@ export async function getCourses(req, res) {
     try {
         const db = getDB();
         const courses = await db.collection("courses").find({}).toArray();
+
+        const enriched = courses.map(c => {
+            const out = { ...c };
+
+            out.description = (out.description || "").trim() || "Not Available";
+            out.duration = (out.duration || "").trim() || "Not Available";
+            out.fee = out.fee != null ? out.fee : "Not Available";
+            out.status = (out.status || "").trim() || "Not Available";
+
+            return out;
+        });
+
         res.writeHead(200, { "Content-Type": "application/json" });
-        res.end(JSON.stringify(courses));
+        res.end(JSON.stringify(enriched));
     } catch (error) {
         res.writeHead(500, { "Content-Type": "application/json" });
         res.end(JSON.stringify({ success: false, message: error.message }));
@@ -574,8 +645,47 @@ export async function getBatches(req, res) {
     try {
         const db = getDB();
         const batches = await db.collection("batches").find({}).toArray();
+
+        const cache = {};
+        const enriched = [];
+        for (const batch of batches) {
+            const out = { ...batch };
+
+            // Course Name
+            let courseName = (out.courseName || out.course || "").trim();
+            if (!courseName && out.courseId) {
+                const key = `course_${out.courseId}`;
+                if (!(key in cache)) cache[key] = await resolveReference(db, "courses", out.courseId, "courseCode");
+                const c = cache[key];
+                if (c) courseName = c.courseName || c.name;
+            }
+            out.courseName = courseName || "Not Available";
+            out.course = out.courseName;
+
+            // Teacher Name
+            let teacherName = (out.teacherName || out.teacher || "").trim();
+            if (!teacherName && out.teacherId) {
+                const key = `teacher_${out.teacherId}`;
+                if (!(key in cache)) cache[key] = await resolveReference(db, "teachers", out.teacherId, "teacherId");
+                const t = cache[key];
+                if (t) teacherName = `${t.firstName || ""} ${t.lastName || ""}`.trim();
+            }
+            out.teacherName = teacherName || "Not Available";
+            out.teacher = out.teacherName;
+
+            out.startDateFormatted = formatDateDDMMYYYY(out.startDate);
+            out.endDateFormatted = formatDateDDMMYYYY(out.endDate);
+
+            // Format generic missing fields
+            out.timing = (out.timing || "").trim() || "Not Available";
+            out.room = (out.room || "").trim() || "Not Available";
+            out.status = (out.status || "").trim() || "Not Available";
+
+            enriched.push(out);
+        }
+
         res.writeHead(200, { "Content-Type": "application/json" });
-        res.end(JSON.stringify(batches));
+        res.end(JSON.stringify(enriched));
     } catch (error) {
         res.writeHead(500, { "Content-Type": "application/json" });
         res.end(JSON.stringify({ success: false, message: error.message }));
@@ -605,10 +715,40 @@ export async function addBatch(req, res) {
         try {
             const db = getDB();
             const batch = JSON.parse(body);
+
+            // ── Auto-generate a unique batchCode server-side ─────────────
+            const existing = await db
+                .collection("batches")
+                .find({ $or: [{ batchCode: { $regex: /^BAT\d+$/i } }, { batchId: { $regex: /^BAT\d+$/i } }] }, { projection: { batchCode: 1, batchId: 1, _id: 0 } })
+                .toArray();
+
+            let nextNum = 1;
+            if (existing.length > 0) {
+                const nums = existing
+                    .map(b => {
+                        const code = b.batchCode || b.batchId || "";
+                        return parseInt(code.replace(/^BAT/i, ""), 10);
+                    })
+                    .filter(n => !isNaN(n));
+                if (nums.length > 0) {
+                    nextNum = Math.max(...nums) + 1;
+                }
+            }
+
+            const generatedId = "BAT" + String(nextNum).padStart(3, "0");
+            batch.batchCode = generatedId;
+            batch.batchId = generatedId;
+            batch.createdAt = new Date().toISOString();
+            // ─────────────────────────────────────────────────────────────
+
             const result = await db.collection("batches").insertOne(batch);
             res.writeHead(201, { "Content-Type": "application/json" });
-            res.end(JSON.stringify({ success: true, message: "Batch Added Successfully", insertedId: result.insertedId }));
+            res.end(JSON.stringify({ success: true, message: "Batch Added Successfully", insertedId: result.insertedId, batchCode: generatedId }));
         } catch (error) {
+            if (error.code === 11000) {
+                res.writeHead(409, { "Content-Type": "application/json" });
+                return res.end(JSON.stringify({ success: false, message: "A batch with this code already exists. Please try again." }));
+            }
             res.writeHead(500, { "Content-Type": "application/json" });
             res.end(JSON.stringify({ success: false, message: error.message }));
         }
@@ -839,9 +979,41 @@ export async function deleteAttendance(req, res, id) {
 export async function getFees(req, res) {
     try {
         const db = getDB();
-        const fees = await db.collection("fees").find({}).toArray();
+        const fees = await db.collection("fees").find({}).sort({ createdAt: -1 }).toArray();
+
+        const cache = {};
+        const enriched = [];
+        for (const fee of fees) {
+            const out = { ...fee };
+
+            // Student Name
+            let studentName = (out.studentName || out.student || "").trim();
+            if (!studentName && out.studentId) {
+                const key = `student_${out.studentId}`;
+                if (!(key in cache)) {
+                    const byCode = await db.collection("students").findOne({ studentId: { $regex: new RegExp(`^${out.studentId}$`, "i") } });
+                    if (byCode) cache[key] = byCode;
+                    else cache[key] = await resolveReference(db, "students", out.studentId, "studentId");
+                }
+                const s = cache[key];
+                if (s) studentName = `${s.firstName || ""} ${s.lastName || ""}`.trim();
+            }
+            out.studentName = studentName || "Not Available";
+            out.student = out.studentName;
+
+            out.paymentDateFormatted = formatDateDDMMYYYY(out.paymentDate || out.createdAt);
+
+            // Format generic missing fields
+            out.course = (out.course || "").trim() || "Not Available";
+            out.batch = (out.batch || "").trim() || "Not Available";
+            out.paymentMode = (out.paymentMode || "").trim() || "Not Available";
+            out.status = (out.status || "").trim() || "Pending";
+
+            enriched.push(out);
+        }
+
         res.writeHead(200, { "Content-Type": "application/json" });
-        res.end(JSON.stringify(fees));
+        res.end(JSON.stringify(enriched));
     } catch (error) {
         res.writeHead(500, { "Content-Type": "application/json" });
         res.end(JSON.stringify({ success: false, message: error.message }));
@@ -986,12 +1158,146 @@ export async function deleteFee(req, res, id) {
 // STUDY MATERIALS MODULE
 // =======================
 
+// ── Helpers (local to this module — do not affect any other module) ────────
+
+function isValidObjectId(value) {
+    return typeof value === "string" && /^[0-9a-fA-F]{24}$/.test(value);
+}
+
+// Resolves a Course / Batch / Teacher reference by Mongo _id first,
+// then falls back to matching a business "code" field (courseCode, batchCode,
+// teacherId, etc.) so it works regardless of which identifier the client sent.
+async function resolveReference(db, collectionName, value, codeField) {
+    if (!value || String(value).trim() === "") return null;
+
+    try {
+        if (isValidObjectId(value)) {
+            const byId = await db.collection(collectionName).findOne({ _id: new ObjectId(value) });
+            if (byId) return byId;
+        }
+
+        if (codeField) {
+            const byCode = await db.collection(collectionName).findOne({
+                [codeField]: { $regex: new RegExp(`^${value}$`, "i") }
+            });
+            if (byCode) return byCode;
+        }
+    } catch (error) {
+        // Malformed id / regex input — treat as "not found" instead of crashing
+        return null;
+    }
+
+    return null;
+}
+
+// Formats any Date / ISO string / timestamp as DD/MM/YYYY.
+// Returns "Not Available" if the value is missing or invalid.
+function formatDateDDMMYYYY(dateValue) {
+    if (!dateValue) return "Not Available";
+    const d = new Date(dateValue);
+    if (isNaN(d.getTime())) return "Not Available";
+    const dd = String(d.getDate()).padStart(2, "0");
+    const mm = String(d.getMonth() + 1).padStart(2, "0");
+    const yyyy = d.getFullYear();
+    return `${dd}/${mm}/${yyyy}`;
+}
+
+// Ensures a single material document always has complete, readable fields.
+// Uses names already saved on the document (fast path for new records) and
+// falls back to live lookups against teachers/courses/batches for older
+// records that only stored raw IDs. `cache` avoids repeat lookups when
+// enriching a whole list.
+async function enrichMaterial(db, material, cache = {}) {
+    const out = { ...material };
+
+    // ---- Teacher / Uploaded By ----
+    let uploadedBy = material.uploadedBy && material.uploadedBy.trim() !== ""
+        ? material.uploadedBy
+        : null;
+
+    if (!uploadedBy && material.teacherId) {
+        const key = `teacher_${material.teacherId}`;
+        if (!(key in cache)) {
+            cache[key] = await resolveReference(db, "teachers", material.teacherId, "teacherId");
+        }
+        const teacher = cache[key];
+        if (teacher) {
+            uploadedBy = `${teacher.firstName || ""} ${teacher.lastName || ""}`.trim();
+        }
+    }
+    out.uploadedBy = uploadedBy && uploadedBy !== "" ? uploadedBy : "Not Available";
+
+    // ---- Course ----
+    let courseName = material.courseName && material.courseName.trim() !== ""
+        ? material.courseName
+        : null;
+
+    if (!courseName && material.courseId) {
+        const key = `course_${material.courseId}`;
+        if (!(key in cache)) {
+            cache[key] = await resolveReference(db, "courses", material.courseId, "courseCode");
+        }
+        const course = cache[key];
+        if (course) {
+            courseName = course.courseName || course.name || null;
+        }
+    }
+    // Legacy records that stored a plain course name string in `course`
+    if (!courseName && material.course) {
+        courseName = material.course;
+    }
+    out.courseName = courseName && courseName !== "" ? courseName : "Not Available";
+
+    // ---- Batch ----
+    let batchName = material.batchName && material.batchName.trim() !== ""
+        ? material.batchName
+        : null;
+
+    if (!batchName && material.batchId) {
+        const key = `batch_${material.batchId}`;
+        if (!(key in cache)) {
+            cache[key] = await resolveReference(db, "batches", material.batchId, "batchCode");
+        }
+        const batch = cache[key];
+        if (batch) {
+            batchName = batch.batchName || batch.name || null;
+        }
+    }
+    if (!batchName && material.batch) {
+        batchName = material.batch;
+    }
+    out.batchName = batchName && batchName !== "" ? batchName : "Not Available";
+
+    // ---- Simple text fields — never show blank / "—" ----
+    out.subject = material.subject && material.subject.trim() !== "" ? material.subject : "Not Available";
+    out.materialType = material.materialType || material.type || "Not Available";
+    out.description = material.description && material.description.trim() !== "" ? material.description : "Not Available";
+    out.fileName = material.fileName && material.fileName.trim() !== "" ? material.fileName : "Not Available";
+    out.fileUrl = material.fileUrl || "";
+
+    // ---- Upload Date (DD/MM/YYYY) ----
+    out.uploadDateFormatted = formatDateDDMMYYYY(material.uploadDate || material.createdAt);
+
+    return out;
+}
+
 export async function getMaterials(req, res) {
     try {
         const db = getDB();
-        const materials = await db.collection("materials").find({}).toArray();
+        const materials = await db
+            .collection("materials")
+            .find({})
+            .sort({ createdAt: -1 })
+            .toArray();
+
+        const cache = {};
+        const enriched = [];
+        for (const material of materials) {
+            enriched.push(await enrichMaterial(db, material, cache));
+        }
+
         res.writeHead(200, { "Content-Type": "application/json" });
-        res.end(JSON.stringify(materials));
+        res.end(JSON.stringify(enriched));
     } catch (error) {
         res.writeHead(500, { "Content-Type": "application/json" });
         res.end(JSON.stringify({ success: false, message: error.message }));
@@ -1000,14 +1306,22 @@ export async function getMaterials(req, res) {
 
 export async function getMaterialById(req, res, id) {
     try {
+        if (!isValidObjectId(id)) {
+            res.writeHead(400, { "Content-Type": "application/json" });
+            return res.end(JSON.stringify({ success: false, message: "Invalid Material Id" }));
+        }
+
         const db = getDB();
         const material = await db.collection("materials").findOne({ _id: new ObjectId(id) });
+
         if (!material) {
             res.writeHead(404, { "Content-Type": "application/json" });
             return res.end(JSON.stringify({ success: false, message: "Material Not Found" }));
         }
+
+        const enriched = await enrichMaterial(db, material, {});
         res.writeHead(200, { "Content-Type": "application/json" });
-        res.end(JSON.stringify(material));
+        res.end(JSON.stringify(enriched));
     } catch (error) {
         res.writeHead(500, { "Content-Type": "application/json" });
         res.end(JSON.stringify({ success: false, message: error.message }));
@@ -1021,20 +1335,142 @@ export async function addMaterial(req, res) {
         try {
             const db = getDB();
             const material = JSON.parse(body);
-            const result = await db.collection("materials").insertOne(material);
+
+            // ── Validate only truly required fields ──────────────────────
+            if (!material.title || String(material.title).trim() === "") {
+                res.writeHead(400, { "Content-Type": "application/json" });
+                return res.end(JSON.stringify({ success: false, message: "Title is required." }));
+            }
+            if (!material.materialType || String(material.materialType).trim() === "") {
+                res.writeHead(400, { "Content-Type": "application/json" });
+                return res.end(JSON.stringify({ success: false, message: "Material Type is required." }));
+            }
+            // teacherId OR uploadedBy must be present
+            if ((!material.teacherId || String(material.teacherId).trim() === "") &&
+                (!material.uploadedBy || String(material.uploadedBy).trim() === "")) {
+                res.writeHead(400, { "Content-Type": "application/json" });
+                return res.end(JSON.stringify({ success: false, message: "Teacher / Uploaded By is required." }));
+            }
+
+            // ── Resolve Teacher ──────────────────────────────────────────
+            let uploadedBy = (material.uploadedBy || "").trim();
+            let resolvedTeacherId = (material.teacherId || "").trim();
+
+            if (resolvedTeacherId) {
+                const teacher = await resolveReference(db, "teachers", resolvedTeacherId, "teacherId");
+                if (teacher) {
+                    uploadedBy = `${teacher.firstName || ""} ${teacher.lastName || ""}`.trim() || uploadedBy;
+                    resolvedTeacherId = teacher.teacherId || resolvedTeacherId;
+                }
+            }
+            if (!uploadedBy) uploadedBy = "Not Available";
+
+            // ── Resolve Course (optional) ────────────────────────────────
+            let resolvedCourseId = (material.courseId || "").trim();
+            let courseName = (material.courseName || "").trim();
+
+            if (resolvedCourseId) {
+                const course = await resolveReference(db, "courses", resolvedCourseId, "courseCode");
+                if (course) {
+                    courseName = course.courseName || course.name || courseName;
+                    resolvedCourseId = (course.courseCode || course.courseId || resolvedCourseId);
+                }
+            }
+            if (!courseName && material.course) courseName = material.course;
+            if (!courseName) courseName = "Not Available";
+
+            // ── Resolve Batch (optional) ─────────────────────────────────
+            let resolvedBatchId = (material.batchId || "").trim();
+            let batchName = (material.batchName || "").trim();
+
+            if (resolvedBatchId) {
+                const batch = await resolveReference(db, "batches", resolvedBatchId, "batchCode");
+                if (batch) {
+                    batchName = batch.batchName || batch.name || batchName;
+                    resolvedBatchId = (batch.batchCode || batch.batchId || resolvedBatchId);
+                }
+            }
+            if (!batchName && material.batch) batchName = material.batch;
+            if (!batchName) batchName = "Not Available";
+
+            // ── Subject ──────────────────────────────────────────────────
+            const subject = (material.subject || "").trim() || courseName;
+
+            // ── Auto-generate a unique materialId server-side ────────────
+            const existing = await db
+                .collection("materials")
+                .find({ materialId: { $regex: /^MAT\d+$/i } }, { projection: { materialId: 1, _id: 0 } })
+                .toArray();
+
+            let nextNum = 1;
+            if (existing.length > 0) {
+                const nums = existing
+                    .map(m => parseInt((m.materialId || "").replace(/^MAT/i, ""), 10))
+                    .filter(n => !isNaN(n));
+                if (nums.length > 0) nextNum = Math.max(...nums) + 1;
+            }
+
+            const generatedId = "MAT" + String(nextNum).padStart(3, "0");
+            // ─────────────────────────────────────────────────────────────
+
+            const now = new Date();
+
+            const doc = {
+                materialId: generatedId,
+                title: String(material.title).trim(),
+                subject,
+                courseId: resolvedCourseId || "",
+                courseName,
+                batchId: resolvedBatchId || "",
+                batchName,
+                teacherId: resolvedTeacherId || "",
+                uploadedBy,
+                materialType: (material.materialType || "Document").trim(),
+                fileName: (material.fileName || "").trim(),
+                fileUrl: (material.fileUrl || "").trim(),
+                description: (material.description || "").trim(),
+                uploadDate: material.uploadDate ? new Date(material.uploadDate) : now,
+                status: material.status || "Active",
+                createdAt: now,
+                updatedAt: now
+            };
+
+            const result = await db.collection("materials").insertOne(doc);
+
             res.writeHead(201, { "Content-Type": "application/json" });
-            res.end(JSON.stringify({ success: true, message: "Material Added Successfully", insertedId: result.insertedId }));
+            res.end(JSON.stringify({
+                success: true,
+                message: "Material Uploaded Successfully",
+                insertedId: result.insertedId,
+                materialId: generatedId
+            }));
         } catch (error) {
+            if (error.code === 11000) {
+                res.writeHead(409, { "Content-Type": "application/json" });
+                return res.end(JSON.stringify({ success: false, message: "A material with this ID already exists. Please try again." }));
+            }
             res.writeHead(500, { "Content-Type": "application/json" });
             res.end(JSON.stringify({ success: false, message: error.message }));
         }
     });
 }
 
+
 export async function deleteMaterial(req, res, id) {
     try {
+        if (!isValidObjectId(id)) {
+            res.writeHead(400, { "Content-Type": "application/json" });
+            return res.end(JSON.stringify({ success: false, message: "Invalid Material Id" }));
+        }
+
         const db = getDB();
-        await db.collection("materials").deleteOne({ _id: new ObjectId(id) });
+        const result = await db.collection("materials").deleteOne({ _id: new ObjectId(id) });
+
+        if (result.deletedCount === 0) {
+            res.writeHead(404, { "Content-Type": "application/json" });
+            return res.end(JSON.stringify({ success: false, message: "Material Not Found" }));
+        }
+
         res.writeHead(200, { "Content-Type": "application/json" });
         res.end(JSON.stringify({ success: true, message: "Material Deleted Successfully" }));
     } catch (error) {
@@ -1050,9 +1486,23 @@ export async function deleteMaterial(req, res, id) {
 export async function getNotices(req, res) {
     try {
         const db = getDB();
-        const notices = await db.collection("notices").find({}).toArray();
+        const notices = await db.collection("notices").find({}).sort({ createdAt: -1 }).toArray();
+
+        const enriched = notices.map(notice => {
+            const out = { ...notice };
+            out.dateFormatted = formatDateDDMMYYYY(out.date || out.createdAt);
+
+            // Format generic missing fields
+            out.title = (out.title || "").trim() || "Not Available";
+            out.description = (out.description || "").trim() || "Not Available";
+            out.postedBy = (out.postedBy || "").trim() || "Admin";
+            out.status = (out.status || "").trim() || "Active";
+
+            return out;
+        });
+
         res.writeHead(200, { "Content-Type": "application/json" });
-        res.end(JSON.stringify(notices));
+        res.end(JSON.stringify(enriched));
     } catch (error) {
         res.writeHead(500, { "Content-Type": "application/json" });
         res.end(JSON.stringify({ success: false, message: error.message }));
@@ -1082,10 +1532,34 @@ export async function addNotice(req, res) {
         try {
             const db = getDB();
             const notice = JSON.parse(body);
+
+            // ── Auto-generate a unique noticeId server-side ─────────────
+            const existing = await db
+                .collection("notices")
+                .find({ noticeId: { $regex: /^NOT\d+$/i } }, { projection: { noticeId: 1, _id: 0 } })
+                .toArray();
+
+            let nextNum = 1;
+            if (existing.length > 0) {
+                const nums = existing
+                    .map(n => parseInt((n.noticeId || "").replace(/^NOT/i, ""), 10))
+                    .filter(n => !isNaN(n));
+                if (nums.length > 0) nextNum = Math.max(...nums) + 1;
+            }
+
+            const generatedId = "NOT" + String(nextNum).padStart(3, "0");
+            notice.noticeId = generatedId;
+            notice.createdAt = new Date().toISOString();
+            // ─────────────────────────────────────────────────────────────
+
             const result = await db.collection("notices").insertOne(notice);
             res.writeHead(201, { "Content-Type": "application/json" });
-            res.end(JSON.stringify({ success: true, message: "Notice Added Successfully", insertedId: result.insertedId }));
+            res.end(JSON.stringify({ success: true, message: "Notice Added Successfully", insertedId: result.insertedId, noticeId: generatedId }));
         } catch (error) {
+            if (error.code === 11000) {
+                res.writeHead(409, { "Content-Type": "application/json" });
+                return res.end(JSON.stringify({ success: false, message: "A notice with this ID already exists. Please try again." }));
+            }
             res.writeHead(500, { "Content-Type": "application/json" });
             res.end(JSON.stringify({ success: false, message: error.message }));
         }

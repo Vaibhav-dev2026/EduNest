@@ -1,77 +1,66 @@
-const BASE_URL = "http://localhost:5000";
+const BASE_URL = process.env.REACT_APP_API_URL || "http://localhost:5000";
 
-const DEFAULT_HEADERS = {
+function getToken() {
+    return sessionStorage.getItem("token") || localStorage.getItem("token");
+}
 
-    "Content-Type": "application/json"
+function getTenantId() {
+    const user = sessionStorage.getItem("user") || localStorage.getItem("user");
+    if (!user) return null;
+    try {
+        return JSON.parse(user).tenantId || null;
+    } catch {
+        return null;
+    }
+}
 
-};
+async function apiRequest(endpoint, method = "GET", body = null) {
+    const token = getToken();
 
-async function apiRequest(
+    const headers = {
+        "Content-Type": "application/json"
+    };
 
-    endpoint,
-
-    method = "GET",
-
-    body = null
-
-) {
+    if (token) {
+        headers["Authorization"] = `Bearer ${token}`;
+    }
+    const tenantId = getTenantId();
+    if (tenantId) {
+        headers["X-Tenant-ID"] = tenantId;
+    }
 
     const options = {
-
         method,
-
-        headers: DEFAULT_HEADERS
-
+        headers
     };
 
     if (body) {
-
         options.body = JSON.stringify(body);
-
     }
 
     try {
-
-        const response = await fetch(
-
-            `${BASE_URL}${endpoint}`,
-
-            options
-
-        );
-
+        const response = await fetch(`${BASE_URL}${endpoint}`, options);
         const data = await response.json();
 
         if (!response.ok) {
+            // Handle HTTP 401 Unauthorized — session invalid/expired
+            if (response.status === 401 && !endpoint.startsWith("/login") && !endpoint.startsWith("/signup")) {
+                sessionStorage.removeItem("token");
+                sessionStorage.removeItem("isLoggedIn");
+                sessionStorage.removeItem("user");
+                if (window.location.pathname !== "/login") {
+                    window.location.href = "/login";
+                }
+            }
 
-            throw new Error(
-
-                data.message ||
-
-                "Something went wrong."
-
-            );
-
+            throw new Error(data.message || "Something went wrong.");
         }
 
         return data;
-
-    }
-
-    catch (error) {
-
-        console.error(
-
-            "API Error :",
-
-            error.message
-
-        );
-
+    } catch (error) {
+        console.error("API Error :", error.message);
         throw error;
-
     }
-
 }
 
 export default apiRequest;

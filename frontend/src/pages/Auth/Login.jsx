@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { login } from "../../services/authService";
+import { login, setCurrentSession } from "../../services/authService";
 
 import AuthLayout from "../../layouts/AuthLayout";
 import Button from "../../components/common/Button";
@@ -52,9 +52,7 @@ function Login() {
         if (validateForm()) {
             try {
                 const response = await login(loginData);
-                localStorage.setItem("token", response.token);
-                localStorage.setItem("isLoggedIn", "true");
-                localStorage.setItem("user", JSON.stringify(response.user));
+                setCurrentSession(response.token, response.user);
 
                 // Redirect based on role
                 if (response.user.role === "admin") {

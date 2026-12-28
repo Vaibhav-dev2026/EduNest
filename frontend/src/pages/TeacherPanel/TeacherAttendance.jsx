@@ -8,6 +8,7 @@ import SearchBox from "../../components/common/SearchBox";
 import { getAttendance, addAttendance, updateAttendance, deleteAttendance } from "../../services/attendanceService";
 import { getStudents } from "../../services/studentService";
 import { getBatches } from "../../services/batchService";
+import { getCurrentUser } from "../../services/authService";
 
 const EMPTY_FORM = { attendanceDate: "", batchId: "", batchName: "", studentId: "", studentName: "", status: "Present", remarks: "" };
 
@@ -86,8 +87,7 @@ function TeacherAttendance() {
         setFormError(null);
         setFormSuccess(null);
         try {
-            let user = {};
-            try { user = JSON.parse(localStorage.getItem("user") || "{}"); } catch(e){}
+            const user = getCurrentUser() || {};
 
             const selectedStudent = students.find(s => s.studentId === form.studentId || s._id === form.studentId);
             const selectedBatch = batches.find(b => (b.batchCode || b._id) === form.batchId);

@@ -23,11 +23,13 @@ function MyAttendance() {
         try {
             setLoading(true);
             const data = await getAttendance();
-            // Filter attendance for the logged in student (by name or ID)
-            const myRecords = data.filter(record => 
-                (record.student && record.student.toLowerCase() === fullName.toLowerCase()) ||
-                record.studentId === user.referenceId
-            );
+            // Filter attendance for the logged in student (by name, studentName or studentId)
+            const myRecords = data.filter(record => {
+                const byId = record.studentId === user.referenceId;
+                const byName = record.studentName && record.studentName.toLowerCase() === fullName.toLowerCase();
+                const byStudent = record.student && record.student.toLowerCase() === fullName.toLowerCase();
+                return byId || byName || byStudent;
+            });
             setAttendance(myRecords);
         } catch (err) {
             setError("Failed to load attendance data.");
@@ -95,7 +97,7 @@ function MyAttendance() {
                                         {attendance.map((record, idx) => (
                                             <tr key={record._id || idx}>
                                                 <td>{record.attendanceDate}</td>
-                                                <td>{record.batch}</td>
+                                                <td>{record.batchName || record.batch || "—"}</td>
                                                 <td>
                                                     <span className={`badge ${record.status === 'Present' ? 'bg-success' : record.status === 'Absent' ? 'bg-danger' : 'bg-warning'}`}>
                                                         {record.status}

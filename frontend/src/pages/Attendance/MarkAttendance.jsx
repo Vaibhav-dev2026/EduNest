@@ -9,6 +9,7 @@ import Loader from "../../components/common/Loader";
 import { addAttendance } from "../../services/attendanceService";
 import { getStudents } from "../../services/studentService";
 import { getBatches } from "../../services/batchService";
+import { getCurrentUser } from "../../services/authService";
 
 function MarkAttendance() {
 
@@ -114,6 +115,7 @@ function MarkAttendance() {
 
         setIsSaving(true);
         try {
+            const currentUser = getCurrentUser() || {};
             const payload = {
                 attendanceDate: attendance.attendanceDate,
                 batchId: attendance.batchId,
@@ -122,9 +124,9 @@ function MarkAttendance() {
                 studentName: attendance.studentName,
                 status: attendance.status,
                 remarks: attendance.remarks,
-                // Teacher info from localStorage if available
-                teacherId: (() => { try { return JSON.parse(localStorage.getItem("user") || "{}").teacherId || ""; } catch(e) { return ""; } })(),
-                teacherName: (() => { try { const u = JSON.parse(localStorage.getItem("user") || "{}"); return u.fullName || `${u.firstName || ""} ${u.lastName || ""}`.trim() || ""; } catch(e) { return ""; } })()
+                // Teacher info from current user session
+                teacherId: currentUser.referenceId || currentUser.teacherId || "",
+                teacherName: currentUser.fullName || `${currentUser.firstName || ""} ${currentUser.lastName || ""}`.trim() || ""
             };
 
             await addAttendance(payload);

@@ -23,10 +23,13 @@ function MyFees() {
         try {
             setLoading(true);
             const data = await getFees();
-            const myFees = data.filter(record => 
-                (record.student && record.student.toLowerCase() === fullName.toLowerCase()) ||
-                record.studentId === user.referenceId
-            );
+            const myFees = data.filter(record => {
+                // Match by referenceId (studentId) OR full name from enriched studentName field
+                const byId = record.studentId === user.referenceId;
+                const byName = record.studentName && record.studentName.toLowerCase() === fullName.toLowerCase();
+                const byStudent = record.student && record.student.toLowerCase() === fullName.toLowerCase();
+                return byId || byName || byStudent;
+            });
             setFees(myFees);
         } catch (err) {
             setError("Failed to load fee data.");
@@ -68,7 +71,7 @@ function MyFees() {
                                             <td>₹{fee.totalFee || 0}</td>
                                             <td>₹{fee.paidFee || 0}</td>
                                             <td>₹{fee.dueFee || 0}</td>
-                                            <td>{fee.paymentDate || "—"}</td>
+                                            <td>{fee.paymentDateFormatted || fee.paymentDate || "—"}</td>
                                             <td>
                                                 <span className={`badge ${Number(fee.dueFee) <= 0 ? 'bg-success' : 'bg-warning'}`}>
                                                     {Number(fee.dueFee) <= 0 ? 'Paid' : 'Pending'}

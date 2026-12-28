@@ -1,23 +1,11 @@
-export function formatDate(date) {
-
-    const options = {
-
-        day: "2-digit",
-
-        month: "short",
-
-        year: "numeric"
-
-    };
-
-    return new Date(date).toLocaleDateString(
-
-        "en-IN",
-
-        options
-
-    );
-
+export function formatDate(dateValue) {
+    if (!dateValue) return "Not Available";
+    const d = new Date(dateValue);
+    if (isNaN(d.getTime())) return "Not Available";
+    const dd = String(d.getDate()).padStart(2, "0");
+    const mm = String(d.getMonth() + 1).padStart(2, "0");
+    const yyyy = d.getFullYear();
+    return `${dd}/${mm}/${yyyy}`;
 }
 
 export function generateId(prefix = "EDU") {

@@ -5,7 +5,12 @@
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "dev": "node server.js"
+    "dev": "node server.js",
+    "test": "node --test",
+    "backup": "node scripts/backupDatabase.js",
+    "db:indexes": "node scripts/ensureIndexes.js",
+    "migrate:tenant:dry-run": "node scripts/migrateLegacyTenant.js",
+    "migrate:tenant": "node scripts/migrateLegacyTenant.js --apply"
   },
   "dependencies": {
     "dotenv": "^17.2.1",
