@@ -74,6 +74,14 @@ try {
     await request("student live class list", "/livekit/sessions", {
         headers: { Authorization: `Bearer ${studentAuth.token}` }
     }, 200, body => body?.success === true && Array.isArray(body.sessions));
+    await request("student cannot schedule live classes", "/livekit/sessions", {
+        method: "POST",
+        headers: {
+            Authorization: `Bearer ${studentAuth.token}`,
+            "Content-Type": "application/json"
+        },
+        body: JSON.stringify({})
+    }, 403);
     await request("tenant subscription entitlements", "/subscriptions/entitlements", {
         headers: { Authorization: `Bearer ${adminAuth.token}` }
     }, 200, body => body?.success === true && ["enabled", "restricted"].includes(body.access));

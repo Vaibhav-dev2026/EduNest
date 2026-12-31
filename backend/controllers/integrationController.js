@@ -3,6 +3,7 @@ import { ObjectId } from "mongodb";
 import { getRawDB } from "../config/database.js";
 import { generateGroundedAnswer } from "../services/aiProvider.js";
 import { checkCreateEntitlement } from "../utils/entitlements.js";
+import { isCloudinaryProfileUrl } from "../utils/cloudinaryProfile.js";
 
 const assistantRequests = new Map();
 
@@ -491,8 +492,9 @@ export async function getCloudinaryProfile(req, res, user) {
 }
 
 export async function registerCloudinaryAsset(req, res, user) {
+    const cloudName = process.env.CLOUDINARY_CLOUD_NAME;
     const apiSecret = process.env.CLOUDINARY_API_SECRET;
-    if (!process.env.CLOUDINARY_CLOUD_NAME || !apiSecret) {
+    if (!cloudName || !apiSecret) {
         res.writeHead(503, { "Content-Type": "application/json" });
         return res.end(JSON.stringify({ success: false, message: "Cloudinary is not configured" }));
     }
@@ -505,7 +507,13 @@ export async function registerCloudinaryAsset(req, res, user) {
         const folder = `edunest/tenants/${String(user.tenantContext.tenantId)}/profiles`;
         const expectedPublicId = `${folder}/${String(user._id)}`;
         if (publicId !== expectedPublicId || !["jpg", "png", "webp"].includes(format)
-            || !/^\d+$/.test(version) || !/^https:\/\/res\.cloudinary\.com\/[^/]+\/image\/upload\//.test(String(body.secureUrl || ""))) {
+            || !/^\d+$/.test(version)
+            || !isCloudinaryProfileUrl(body.secureUrl, {
+                cloudName,
+                publicId: expectedPublicId,
+                version,
+                format
+            })) {
             res.writeHead(400, { "Content-Type": "application/json" });
             return res.end(JSON.stringify({ success: false, message: "Invalid Cloudinary asset response" }));
         }

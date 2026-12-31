@@ -1,3 +1,15 @@
-# https://www.robotstxt.org/robotstxt.html
 User-agent: *
-Disallow:
+Disallow: /dashboard
+Disallow: /billing
+Disallow: /classroom
+Disallow: /students
+Disallow: /teachers
+Disallow: /courses
+Disallow: /batches
+Disallow: /attendance
+Disallow: /fees
+Disallow: /materials
+Disallow: /notices
+Disallow: /teacher/
+Disallow: /student/
+Sitemap: https://edunest-xi.vercel.app/sitemap.xml

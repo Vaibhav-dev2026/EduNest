@@ -62,12 +62,15 @@ Attach test results, migration count comparisons, backup verification, integrati
 
 Completed against the current local checkout:
 
-- Backend unit tests: 19 passed, including tenant isolation, learning-resource access, entitlement limits, socket room scoping, institute-owner route permissions, provider-unavailable responses, payment-attempt ownership, and legacy password migration checks.
+- Backend unit tests: 20 passed, including tenant isolation, learning-resource access, entitlement limits, socket room scoping, institute-owner route permissions, provider-unavailable responses, Cloudinary URL edge cases, payment-attempt ownership, and legacy password migration checks.
 - Backend syntax checks: passed for the changed controller, routes, auth, and server modules.
-- Local API smoke tests: 14/14 passed, including authenticated classroom listing, subscription entitlements, profile media lookup, tenant selection/denial, and student self-scoping for student and fee lists. These use the configured local MongoDB and do not establish production behavior.
+- Local API smoke tests: 15/15 passed, including authenticated classroom listing, student scheduling denial, subscription entitlements, profile media lookup, tenant selection/denial, and student self-scoping for student and fee lists. These use the configured local MongoDB and do not establish production behavior.
 - Frontend production build: passed with existing ESLint warnings.
 - Backend production dependency audit: 0 vulnerabilities after updating the MongoDB driver to the patched 7.x release.
-- Frontend dependency audit: safe fixes reduced the report from 58 to 41 findings, including one critical transitive finding in the legacy Create React App/Webpack development-server tree. The remaining suggested fix requires a breaking `react-scripts` resolution, so no forced upgrade was applied.
+- Frontend production dependency audit: 0 vulnerabilities after moving build/test-only dependencies into `devDependencies`. Full development/build-tool audit still reports 42 transitive advisories, including one critical `websocket-driver` advisory in the legacy Create React App/Webpack toolchain; no forced `react-scripts` upgrade was applied.
+- Cloudinary profile URLs now have unit coverage for wrong cloud, wrong asset path, URL transforms, query injection, and insecure protocol.
+- Sitemap XML parses successfully; robots.txt excludes authenticated workspace routes from crawling.
+- SEO is only a technical baseline: the SPA does not provide a public marketing landing page or server-rendered route-specific metadata/content, so search visibility and Lighthouse SEO scores are not established.
 - Browser spot checks at 375px: verification, login, signup, and institute-registration pages render without horizontal overflow; their form labels are associated with controls.
 - `git diff --check`: passed.
 
@@ -75,9 +78,10 @@ Not completed or not verifiable in this environment:
 
 - There are no frontend test/spec files in the repository; React Testing Library route tests are not present. Full CRUD regression and two-institute cross-tenant tests remain outstanding.
 - Lighthouse scores were not measured because a Lighthouse executable is unavailable here.
-- Frontend dependency advisories remain a release risk and need a planned CRA/build-toolchain migration; the lockfile was not force-upgraded to a broken version.
+- The legacy CRA build-tool dependency advisories remain a build-environment risk and need a planned build-toolchain migration; runtime frontend dependencies audit clean.
 - Brevo delivery, Razorpay fee/subscription checkout and webhook lifecycle, LiveKit room/media behavior, Cloudinary uploads, and external AI-provider responses require provider credentials and staging verification. Local UI/API implementation is not proof of provider operation.
 - LiveKit attendance persistence and private document upload/download flows are not implemented.
-- Lighthouse, production database recovery, migrations, deployment health, and production cross-tenant checks are not asserted by local tests. Render production startup also requires `JWT_SECRET` to be set in the Render environment; never set it in source control.
+- Production was probed on 2026-12-31: the known Render root health endpoint returns HTTP 200, but `/livekit/sessions`, `/storage/cloudinary/profile`, and `/subscriptions/cancel` return HTTP 404. The known Vercel URL returns HTTP 200 but serves a frontend bundle without the current classroom/billing screens; its sitemap path returns the app HTML rather than XML. The current checkout contains those routes/features and a valid sitemap, so the hosted services are not serving this commit and must be redeployed before release.
+- Lighthouse, production database recovery, migrations, production cross-tenant checks, and provider checkout are not asserted by local tests. Confirm `JWT_SECRET`, MongoDB connectivity, CORS, and all required provider variables in the hosting dashboards; never place secrets in source control.
 
 These results are a partial verification report, not release acceptance. Do not mark the SaaS implementation complete or production-ready until the blocked checks and provider/staging flows are verified.
