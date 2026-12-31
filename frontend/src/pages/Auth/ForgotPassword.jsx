@@ -1,39 +1,61 @@
 import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link } from "react-router-dom";
 
 import AuthLayout from "../../layouts/AuthLayout";
 import Button from "../../components/common/Button";
 import Input from "../../components/common/Input";
 import logo from "../../assets/logo/logo.jpeg";
+import { requestPasswordReset, resetPassword } from "../../services/authService";
 
 function ForgotPassword() {
-    const navigate = useNavigate();
     const [email, setEmail] = useState("");
+    const [otp, setOtp] = useState("");
+    const [newPassword, setNewPassword] = useState("");
+    const [confirmPassword, setConfirmPassword] = useState("");
     const [error, setError] = useState("");
-    const [isSubmitted, setIsSubmitted] = useState(false);
+    const [message, setMessage] = useState("");
+    const [resetRequested, setResetRequested] = useState(false);
+    const [busy, setBusy] = useState(false);
 
-    const handleSubmit = (event) => {
+    const handleRequestReset = async (event) => {
         event.preventDefault();
-
-        if (email.trim() === "") {
-            setError("Email is required");
-            return;
-        }
-
-        if (!/^[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}$/i.test(email)) {
-            setError("Enter valid email address");
-            return;
-        }
-
+        setBusy(true);
         setError("");
-        console.log("Reset email sent to:", email);
-        
-        // 1. Success Message dikhao
-        setIsSubmitted(true);
-        alert("Password reset link has been sent to your email! 📩");
+        setMessage("");
+        try {
+            const result = await requestPasswordReset(email);
+            setResetRequested(true);
+            setMessage(result.message || "If the account exists, a reset code has been sent.");
+        } catch (requestError) {
+            setError(requestError.message || "Could not request a password reset.");
+        } finally {
+            setBusy(false);
+        }
+    };
 
-        // 2. User ko Login page par redirect kar do
-        navigate("/login");
+    const handleResetPassword = async (event) => {
+        event.preventDefault();
+        if (newPassword.length < 8) {
+            setError("Password must be at least 8 characters.");
+            return;
+        }
+        if (newPassword !== confirmPassword) {
+            setError("Passwords do not match.");
+            return;
+        }
+
+        setBusy(true);
+        setError("");
+        setMessage("");
+        try {
+            const result = await resetPassword({ email, otp, newPassword });
+            setMessage(result.message || "Password reset successfully. You can now log in.");
+            setResetRequested(false);
+        } catch (requestError) {
+            setError(requestError.message || "Could not reset the password.");
+        } finally {
+            setBusy(false);
+        }
     };
 
     return (
@@ -53,48 +75,89 @@ function ForgotPassword() {
                 </p>
             </div>
 
-            {isSubmitted ? (
-                <div className="alert alert-success text-center" role="alert">
-                    Reset link sent! Please check your inbox.
-                </div>
-            ) : (
-                <form onSubmit={handleSubmit}>
+            {message && <div className="alert alert-info" role="status">{message}</div>}
+            {error && <div className="alert alert-danger" role="alert">{error}</div>}
+            {!resetRequested ? (
+                <form onSubmit={handleRequestReset}>
                     <div className="mb-3">
-                        <label className="form-label">Email Address</label>
-
+                        <label className="form-label" htmlFor="email">Email Address</label>
                         <Input
                             type="email"
                             name="email"
+                            id="email"
                             placeholder="Enter Email"
                             value={email}
                             onChange={(event) => setEmail(event.target.value)}
+                            required
                         />
-
-                        {error && (
-                            <small className="text-danger d-block mt-1">
-                                {error}
-                            </small>
-                        )}
                     </div>
-
                     <div className="d-grid">
                         <Button
                             type="submit"
-                            text="Send Reset Link"
+                            text={busy ? "Requesting..." : "Request reset code"}
                             className="btn btn-primary"
+                            disabled={busy}
                         />
                     </div>
-
-                    <div className="text-center mt-4">
-                        <Link
-                            to="/login"
-                            className="text-decoration-none fw-bold"
-                        >
-                            Back to Login
-                        </Link>
+                </form>
+            ) : (
+                <form onSubmit={handleResetPassword}>
+                    <div className="mb-3">
+                        <label className="form-label" htmlFor="reset-otp">6-digit reset code</label>
+                        <Input
+                            id="reset-otp"
+                            type="text"
+                            name="otp"
+                            value={otp}
+                            onChange={(event) => setOtp(event.target.value)}
+                            inputMode="numeric"
+                            pattern="[0-9]{6}"
+                            maxLength="6"
+                            required
+                        />
+                    </div>
+                    <div className="mb-3">
+                        <label className="form-label" htmlFor="new-password">New password</label>
+                        <Input
+                            id="new-password"
+                            type="password"
+                            name="newPassword"
+                            value={newPassword}
+                            onChange={(event) => setNewPassword(event.target.value)}
+                            minLength="8"
+                            autoComplete="new-password"
+                            required
+                        />
+                    </div>
+                    <div className="mb-3">
+                        <label className="form-label" htmlFor="confirm-password">Confirm new password</label>
+                        <Input
+                            id="confirm-password"
+                            type="password"
+                            name="confirmPassword"
+                            value={confirmPassword}
+                            onChange={(event) => setConfirmPassword(event.target.value)}
+                            minLength="8"
+                            autoComplete="new-password"
+                            required
+                        />
+                    </div>
+                    <div className="d-grid">
+                        <Button
+                            type="submit"
+                            text={busy ? "Resetting..." : "Reset password"}
+                            className="btn btn-primary"
+                            disabled={busy}
+                        />
                     </div>
                 </form>
             )}
+
+            <div className="text-center mt-4">
+                <Link to="/login" className="text-decoration-none fw-bold">
+                    Back to Login
+                </Link>
+            </div>
         </AuthLayout>
     );
 }

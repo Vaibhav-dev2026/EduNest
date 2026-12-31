@@ -10,6 +10,7 @@
     "backup": "node scripts/backupDatabase.js",
     "db:indexes": "node scripts/ensureIndexes.js",
     "test:api": "node scripts/apiSmokeTest.js",
+    "test:crud": "node scripts/crudSmokeTest.js",
     "migrate:tenant:dry-run": "node scripts/migrateLegacyTenant.js",
     "migrate:tenant": "node scripts/migrateLegacyTenant.js --apply"
   },

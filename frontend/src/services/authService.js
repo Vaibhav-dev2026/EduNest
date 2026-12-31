@@ -40,6 +40,28 @@ export async function verifyEmail(payload) {
     return data;
 }
 
+export async function requestPasswordReset(email) {
+    const response = await fetch(`${API_URL}/auth/password/request-reset`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email })
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.message || "Could not request a password reset");
+    return data;
+}
+
+export async function resetPassword(payload) {
+    const response = await fetch(`${API_URL}/auth/password/reset`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.message || "Could not reset the password");
+    return data;
+}
+
 export function getToken() {
     return sessionStorage.getItem("token") || localStorage.getItem("token");
 }
